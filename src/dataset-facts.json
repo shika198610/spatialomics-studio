@@ -1,0 +1,65 @@
+{
+  "hln": {
+    "count": 3484,
+    "dimensions": {
+      "RNA": 18085,
+      "Protein": 31
+    },
+    "coverage": {
+      "RNA": 64,
+      "Protein": 31
+    },
+    "bounds": [
+      [
+        0,
+        7
+      ],
+      [
+        127,
+        76
+      ]
+    ]
+  },
+  "spleen": {
+    "count": 2568,
+    "dimensions": {
+      "RNA": 32285,
+      "Protein": 21
+    },
+    "coverage": {
+      "RNA": 64,
+      "Protein": 21
+    },
+    "bounds": [
+      [
+        3,
+        0
+      ],
+      [
+        127,
+        66
+      ]
+    ]
+  },
+  "thymus": {
+    "count": 4697,
+    "dimensions": {
+      "RNA": 23622,
+      "Protein": 51
+    },
+    "coverage": {
+      "RNA": 64,
+      "Protein": 51
+    },
+    "bounds": [
+      [
+        8919,
+        11070
+      ],
+      [
+        17019,
+        20470
+      ]
+    ]
+  }
+}

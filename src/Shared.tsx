@@ -10,11 +10,10 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useText } from "./i18n";
-import { Legend, Plot, PlotTools, origin, defaultScales } from "./Plot";
+import { Legend, Plot, PlotTools, origin } from "./Plot";
 import type { Slice, Modality } from "./data";
-export const source = "https://zenodo.org/records/14591305";
-export const license = "https://creativecommons.org/licenses/by/4.0/";
-export const paper = "https://doi.org/10.1038/s41592-024-02316-4";
+import {datasets,type Dataset} from "./datasets";
+import { SlidingIndicator } from "./SlidingIndicator";
 export function Brand() {
   return (
     <a className="brand" href="#/">
@@ -40,10 +39,11 @@ export function ModSwitch({
           {m === "RNA" ? "RNA" : t("Protein", "蛋白质")}
         </button>
       ))}
+      <SlidingIndicator kind="segment" selected={mod} />
     </div>
   );
 }
-export function Preview({ data }: { data: Slice }) {
+export function Preview({ data, dataset }: { data: Slice; dataset: Dataset }) {
   const t = useText(),
     [mod, setMod] = useState<Modality>("RNA"),
     [view, setView] = useState(origin);
@@ -62,14 +62,17 @@ export function Preview({ data }: { data: Slice }) {
           <span className="status-dot" />
           {feature} <span className="dim">/ {t("expression", "表达")}</span>
         </div>
-        <Plot
-          data={data}
-          mod={mod}
-          feature={feature}
-          view={view}
-          onView={setView}
-          dark
-        />
+        <div className="preview-data dataset-arrive" key={mod}>
+          <Plot
+            data={data}
+            mod={mod}
+            feature={feature}
+            view={view}
+            onView={setView}
+            mode={dataset.scales[mod]}
+            dark
+          />
+        </div>
         <div className="preview-tools">
           <PlotTools view={view} onView={setView} />
         </div>
@@ -77,25 +80,25 @@ export function Preview({ data }: { data: Slice }) {
       <div className="instrument-foot">
         <span className="inline">
           <Layers3 size={14} />
-          Human Lymph Node
+          {t(...dataset.name)}
         </span>
         <Legend
-          mode={defaultScales[mod]}
+          mode={dataset.scales[mod]}
           values={data.features[mod][feature]}
         />
       </div>
     </div>
   );
 }
-export function Stats({ data }: { data: Slice }) {
+export function Stats() {
   const t = useText();
   const items = [
-    [Scan, data.spots.length, t("Paired spatial spots", "配对空间位点")],
-    [Dna, data.dimensions.RNA, t("RNA features in source", "源矩阵 RNA 特征")],
-    [Fingerprint, data.dimensions.Protein, t("Protein features", "蛋白质特征")],
+    [Scan, datasets.reduce((n,d)=>n+d.count,0), t("Paired spatial spots", "配对空间位点")],
+    [Dna, datasets.length, t("Measured tissue sections", "实测组织切片")],
+    [Fingerprint, new Set(datasets.map(d=>d.assay)).size, t("Assay technologies", "检测技术")],
     [
       Layers3,
-      Object.keys(data.features).length,
+      datasets[0].modalities.length,
       t("Paired modalities", "配对模态"),
     ],
   ] as const;
@@ -126,7 +129,7 @@ export function Foot() {
   return (
     <footer>
       <span>
-        SpatialOmics Studio <i>/</i> v0.1
+        SpatialOmics Studio <i>/</i> v0.2
       </span>
       <a href="#/methods">
         {t("Methods & references", "方法与参考文献")} <ArrowUpRight size={13} />
@@ -134,24 +137,32 @@ export function Foot() {
     </footer>
   );
 }
-export function CatalogRow({ data }: { data: Slice }) {
+export function CatalogRow({ dataset }: { dataset: Dataset }) {
   const t = useText();
   return (
-    <a className="catalog-row" href="#/datasets">
+    <a className="catalog-row" href={"#/datasets/" + dataset.id}>
       <div className="catalog-icon">
         <Database size={23} />
       </div>
       <div>
-        <h3>Human Lymph Node</h3>
+        <h3>{t(...dataset.name)}</h3>
         <p>
-          {t("Human lymphoid tissue", "人类淋巴组织")} <b>·</b> Visium CytAssist
+          {t(...dataset.tissue)} <b>·</b> {dataset.assay}
         </p>
       </div>
       <span className="catalog-meta">RNA + {t("Protein", "蛋白质")}</span>
       <span className="catalog-meta">
-        {data.spots.length.toLocaleString("en-US")} {t("spots", "个位点")}
+        {dataset.count.toLocaleString("en-US")} {t("spots", "个位点")}
       </span>
       <ArrowUpRight size={19} />
     </a>
   );
+}
+
+export function SliceStatus({error,retry}:{error:boolean;retry:()=>void}) {
+  const t=useText();
+  return <div className="message slice-status" role="status">{error ? <>
+    <p>{t("Could not read the slice. Check the data file and retry.","无法读取切片，请检查数据文件并重试。")}</p>
+    <button className="btn secondary" onClick={retry}>{t("Retry","重试")}</button>
+  </> : t("Loading tissue section…","正在读取切片…")}</div>;
 }

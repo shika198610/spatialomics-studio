@@ -6,3 +6,12 @@ Data license: Creative Commons Attribution 4.0 International. https://creativeco
 
 Modifications: selected 64 RNA and 31 antibody features, aligned rows by barcode, exported the published matrix values and both grid coordinates to JSON, and used source feature IDs for duplicate symbols. Coordinates are serialized in screen axis order. Display transforms are applied in the browser. No endorsement by the original authors is implied.
 
+Mouse Spleen (Dataset1_Mouse_Spleen1) and Mouse Thymus (Dataset3_Mouse_Thymus1)
+
+Data: Long, Yahui (2023). Dataset for SpatialGlue, v3. Zenodo. https://doi.org/10.5281/zenodo.10362607
+Study: Long, Y. et al. (2024). Nature Methods. https://doi.org/10.1038/s41592-024-02316-4
+SPOTS study: Ben-Chetrit, N. et al. (2023). https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE198353
+License: Creative Commons Attribution 4.0 International. https://creativecommons.org/licenses/by/4.0/
+
+Changes: selected 64 RNA and all antibody features per slice and retained all paired positions. Joined on location IDs, exported X, and documented the coordinate origin correction for Thymus1. The homepage video and frame are visualizations of Cd74 expression in Spleen1.
+

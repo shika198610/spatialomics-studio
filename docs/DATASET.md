@@ -1,16 +1,20 @@
-# Human Lymph Node · 数据说明
+# SpatialOmics Studio · 数据说明
+
+目前注册 Human Lymph Node、Mouse Spleen、Mouse Thymus 三个切片，全部位点均参与浏览。三套发布矩阵、完整获取流程和衍生面板分别列于下文。
+
+## Human Lymph Node（Phase 1）
 
 ## 来源与再分发
 
 使用 Huang（2024）在 Zenodo 发布的 Dataset for PRAGA v2 中的 HLN 切片。归档 README 将其归至 Long 等人的 SpatialGlue 研究。研究使用人类淋巴结组织和 Visium CytAssist 测量。HLN 为归档目录名，本项目未进一步推断供体身份或样本编号。[PRAGA 发布记录](https://zenodo.org/records/14591305) · [SpatialGlue 研究](https://doi.org/10.1038/s41592-024-02316-4)
 
-已检查两个项目的官方仓库与候选发布记录。PRAGA 的 Data.zip 含 HLN、Mouse_Brain 和 Simulation。SpatialGlue 的 Data_SpatialGlue.zip（671.9 MB）记录了 17 个数据集，其中含两个人类淋巴结数据集。本次只读取 PRAGA 的 HLN 文件，未下载 SpatialGlue 的完整归档或将两个版本拼接。两个 Zenodo 记录均列出 CC BY 4.0。源代码许可与数据许可分别处理。[PRAGA 仓库](https://github.com/Xubin-s-Lab/PRAGA) · [SpatialGlue 仓库](https://github.com/JinmiaoChenLab/SpatialGlue) · [SpatialGlue 发布记录](https://zenodo.org/records/10362607)
+已检查两个项目的官方仓库与候选发布记录。PRAGA 的 Data.zip 含 HLN、Mouse_Brain 和 Simulation。SpatialGlue 的 Data_SpatialGlue.zip（671.9 MB）记录了 17 个数据集，其中含两个人类淋巴结数据集。Phase 1 仅从 PRAGA 读取 HLN，Phase 2A 则从 SpatialGlue 归档读取独立的小鼠切片。两个 Zenodo 记录均列出 CC BY 4.0。源代码许可与数据许可分别处理。[PRAGA 仓库](https://github.com/Xubin-s-Lab/PRAGA) · [SpatialGlue 仓库](https://github.com/JinmiaoChenLab/SpatialGlue) · [SpatialGlue 发布记录](https://zenodo.org/records/10362607)
 
 衍生文件保留全部位点、筛选特征、调整列顺序用于屏幕显示。数据发布时应保留作者、DOI、许可链接及修改说明。静态资源附带 [ATTRIBUTION.txt](../public/data/ATTRIBUTION.txt)。[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 ## 获取与验证
 
-从项目根目录运行 README 的三个 Python 脚本。下载器通过 HTTP Range 读取 ZIP 中央目录与指定成员，无需提取其他组织。ZIP 成员校验 CRC，准备步骤再验证具体源文件的 SHA-256。如代理不支持 Range，可从记录页手工下载 Data.zip（发布方 MD5 为 `25cdaef517bd2760ddbd406b2fab0afc`），将以下 HLN 文件解压至 `data/raw/` 后直接运行准备与验证脚本。
+从项目根目录运行 README 的三个 Python 脚本。下载器通过 HTTP Range 读取 ZIP 中央目录与指定成员，无需提取其他组织。ZIP 成员校验 CRC，准备步骤再验证具体源文件的 SHA-256。如代理不支持 Range，可从记录页手工下载 Data.zip（发布方 MD5 为 `25cdaef517bd2760ddbd406b2fab0afc`），将以下 HLN 文件解压至 `data/raw/`，再按下文准备两套小鼠源文件后运行准备与验证脚本。
 
 |归档内文件|字节|SHA-256|
 |---|---:|---|
@@ -52,4 +56,33 @@ RNA 先保留与抗体靶标同名的基因与 `scripts/prepare_data.py` 的明�
 |spacing|源网格中各位点最近邻距离的中位数，用于初始绘点半径|
 
 全切片一次载入。屏幕色阶采用 Viridis 锚点间插值，映射每个特征当前变换后的完整最小与最大值。RNA 默认使用 ln(1 + X)，蛋白质默认使用线性 X，可分别切换。变换仅用于显示，没有百分位截断。点详情和导出 JSON 保存源数值。独立验证逐点重建原始 CSR 行，核对 330,980 个导出测量值与两份文件的坐标。
+
+## Mouse Spleen 与 Mouse Thymus（Phase 2A）
+
+Long（2023）的 SpatialGlue v3 发布包声明 CC BY 4.0。选取 SPOTS 的 Spleen1 切片与 Stereo-CITE-seq 的 Thymus1 切片。下载器只读取所需四个归档成员，校验压缩成员 CRC，准备脚本核对已固定的 SHA-256。手动流程可从发布页下载 Data_SpatialGlue.zip（发布 MD5 为 `b766948c1136bb3af2f3e6e85dc81cfe`），将下列切片目录内的两个 H5AD 分别解压到 `data/raw/spleen/` 和 `data/raw/thymus/`。[SpatialGlue v3](https://zenodo.org/records/10362607) · [研究论文](https://doi.org/10.1038/s41592-024-02316-4) · [SPOTS 原始数据](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE198353) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+|字段|Mouse Spleen|Mouse Thymus|
+|---|---|---|
+|归档目录|Dataset1_Mouse_Spleen1|Dataset3_Mouse_Thymus1|
+|配对位点及源 RNA/ADT 特征|2,568 × 32,285 RNA；2,568 × 21 ADT|4,697 × 23,622 RNA；4,697 × 51 ADT|
+|RNA / ADT 存储|CSR float32 / 稠密 float32|CSR float64 / CSR float64|
+|矩阵存储值范围（稀疏项另含隐式 0）|RNA 1–1,208，ADT 0–803|RNA 1–1,997，ADT 1–24,103|
+|浏览面板及默认特征|64 RNA（Cd74）/ 21 ADT（CD19）|64 RNA（Cd3d）/ 51 ADT（Mouse-CD3）|
+|画布坐标范围|x 3–127，y 0–66|x 8,919–17,019，y 11,070–20,470|
+|导出体积（未压缩）|686,714 B|1,361,493 B|
+|逐值回验|218,280|540,155|
+
+原始 H5AD 的 SHA-256 记录在 [准备脚本](../scripts/prepare_data.py)；发布文件全量保存在忽略目录中。两套鼠源数据的矩阵均未发现缺失、非有限、负数或导出标识冲突，ADT 无重复名称。稀疏项按源矩阵语义还原为 0。所选文件缺少可靠的上游归一化记录及参考标签。展示值统一以发布矩阵的 X 表述。
+
+### 位点对齐
+
+- **脾脏**。两种模态的 `obs/_index` 均有 2,568 个唯一条形码，集合完全相等。按条形码重排后，`obsm/spatial` 两列逐位点一致，画布取第二列为 x、第一列为 y。
+- **胸腺**。两种模态均有 4,697 个唯一的 bin ID，集合完全相等。每个 `obs/_index` 的 `i_j` 与 `obs/x,y` 可独立对应。RNA 原点为 `(8919,11070)`，ADT 原点为 `(8917,11084)`，两者都等于各自原点加 `100 × (i,j)`。每个模态的 `obsm/spatial` 与 `obs/x,y` 坐标集合一致，但只有 5/4,697 行的位置一一吻合。以明确关联 ID 的 `obs/x,y` 为准，ADT 增加固定平移 `(+2,−14)` 后与 RNA 空间坐标逐位点完全一致，前端保存 RNA 坐标系。没有缩放、插值或行号配对。
+- 所有坐标都保持原始相对间距。文件没有提供可核实的物理单位。胸腺 ID 表示空间网格 bin。
+
+### 筛选与注册
+
+三个切片都保留 64 个 RNA 特征。鼠源 RNA 用大小写无关的靶标匹配、预定淋巴组织标记与默认特征作为种子，再按总表达量降序补足，保留发布方的特征名称和大小写。蛋白质特征全部保留。固定输入复跑生成完全相同的 JSON，HLN 文件也与 v0.1 字节一致。
+
+前端在 `src/datasets.ts` 注册双语名称、技术、来源、许可、预处理与标签状态等，`src/dataset-facts.json` 是准备脚本生成的位点数、维度、覆盖范围和空间边界。浏览 JSON 保持 schema 1；工作台通过 `#/workspace/<id>` 按需读取并验证元数据一致性。供后续科学计算使用的完整特征维度来自 H5AD。
 

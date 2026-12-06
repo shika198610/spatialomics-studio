@@ -5,9 +5,11 @@ import {
   Crosshair,
   Database,
   Route,
-  ScanLine,
 } from "lucide-react";
-import type { Slice } from "./data";
+import { useEffect,useRef,useState } from "react";
+import { useSlice } from "./data";
+import { datasets, type Dataset, type DatasetId, workspaceHref, paper } from "./datasets";
+import { ProductDemo } from "./Demo";
 import { useText } from "./i18n";
 import {
   CatalogRow,
@@ -15,20 +17,29 @@ import {
   Preview,
   Stats,
   WorkspaceLink,
-  license,
-  paper,
-  source,
+  SliceStatus,
 } from "./Shared";
 
-export function Home({ data }: { data: Slice }) {
+export function Home() {
   const t = useText();
+  const home = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const observer = new IntersectionObserver(entries=>{
+      for(const entry of entries) if(entry.isIntersecting){
+        entry.target.classList.add("in-view");
+        observer.unobserve(entry.target);
+      }
+    },{threshold:.1});
+    home.current?.querySelectorAll(".home-section").forEach(node=>observer.observe(node));
+    return ()=>observer.disconnect();
+  },[]);
   return (
     <>
-      <main className="container home">
+      <main className="container home" ref={home}>
         <section className="hero">
           <div className="hero-copy">
             <div className="release">
-              <span /> {t("RESEARCH SOFTWARE", "科研软件")} <i /> v0.1
+              <span /> {t("RESEARCH SOFTWARE", "科研软件")} <i /> v0.2
             </div>
             <h1>
               {t("Explore biology", "在空间环境中")}
@@ -51,9 +62,9 @@ export function Home({ data }: { data: Slice }) {
               </a>
             </div>
           </div>
-          <Preview data={data} />
+          <ProductDemo />
         </section>
-        <Stats data={data} />
+        <Stats />
         <section className="home-section">
           <div className="section-title">
             <div>
@@ -61,13 +72,13 @@ export function Home({ data }: { data: Slice }) {
                 <Database size={14} />
                 {t("DATA COLLECTION", "数据集合")}
               </div>
-              <h2>{t("Inside the dataset", "走进数据集")}</h2>
+              <h2>{t("Explore the collection", "浏览数据集合")}</h2>
             </div>
             <a className="text-link" href="#/datasets">
-              {t("View dataset", "查看数据集")} <ArrowRight size={16} />
+              {t("View datasets", "查看数据集")} <ArrowRight size={16} />
             </a>
           </div>
-          <CatalogRow data={data} />
+          {datasets.map(dataset=><CatalogRow key={dataset.id} dataset={dataset}/>)}
         </section>
         <section className="home-section workflow">
           <div className="kicker">
@@ -123,100 +134,51 @@ export function Home({ data }: { data: Slice }) {
     </>
   );
 }
-export function Datasets({ data }: { data: Slice }) {
-  const t = useText();
-  const rows = [
-    [
-      t("Organism / tissue", "物种 / 组织"),
-      t("Human / lymph node", "人 / 淋巴结"),
-    ],
-    [t("Assay", "检测技术"), "10x Visium CytAssist"],
-    [
-      t("Source matrix", "源矩阵"),
-      data.spots.length.toLocaleString("en-US") +
-        " " +
-        t("spots", "个位点") +
-        " × " +
-        data.dimensions.RNA.toLocaleString("en-US") +
-        " RNA",
-    ],
-    [
-      t("Explorer coverage", "可探索范围"),
-      Object.keys(data.features.RNA).length +
-        " RNA + " +
-        data.dimensions.Protein +
-        " " +
-        t(
-          "protein features, all paired spots",
-          "个蛋白质特征，涵盖全部配对位点",
-        ),
-    ],
-    [
-      t("Data source", "数据来源"),
-      <a href={source}>
-        Huang · PRAGA / Zenodo <ArrowUpRight size={13} />
-      </a>,
-    ],
-    [
-      t("Original study", "原始研究"),
-      <a href={paper}>
-        Long et al. · Nature Methods (2024) <ArrowUpRight size={13} />
-      </a>,
-    ],
-    [
-      t("Data license", "数据许可"),
-      <a href={license}>
-        CC BY 4.0 <ArrowUpRight size={13} />
-      </a>,
-    ],
-  ];
-  return (
-    <>
-      <main className="container inner-page">
-        <div className="kicker">
-          <Database size={15} />
-          {t("DATASETS", "数据集")}
-        </div>
-        <h1>Human Lymph Node</h1>
-        <p className="lede">
-          {t(
-            "Paired transcript and antibody measurements from a human lymph node tissue section.",
-            "来自同一人类淋巴结组织切片的转录本与抗体配对测量。",
-          )}
-        </p>
-        <div className="dataset-layout">
-          <Preview data={data} />
-          <div className="dataset-details">
-            <h2>{t("Slice details", "切片详情")}</h2>
-            <dl>
-              {rows.map(([k, v]) => (
-                <div key={String(k)}>
-                  <dt>{k}</dt>
-                  <dd>{v}</dd>
-                </div>
-              ))}
-            </dl>
-            <a className="btn primary" href="#/workspace">
-              {t("Open in workspace", "在工作台中打开")}{" "}
-              <ArrowRight size={15} />
-            </a>
-          </div>
-        </div>
-        <Stats data={data} />
-        <div className="note">
-          <ScanLine size={18} />
-          <p>
-            {t(
-              "All spots are matched by barcode and checked for coordinate agreement. The explorer displays a 64-gene panel and all antibody features.",
-              "所有位点均按条形码匹配，并逐点核实坐标。工作台展示 64 个基因及全部抗体特征。",
-            )}
-          </p>
-        </div>
-      </main>
-      <Foot />
-    </>
-  );
+function DatasetCard({dataset}:{dataset:Dataset}) {
+  const t=useText();
+  const host=useRef<HTMLElement>(null);
+  const [near,setNear]=useState(false);
+  useEffect(()=>{
+    const observer=new IntersectionObserver(([entry])=>{
+      if(entry.isIntersecting){setNear(true);observer.disconnect();}
+    },{rootMargin:"180px"});
+    observer.observe(host.current!);
+    return ()=>observer.disconnect();
+  },[]);
+  const {data,error,retry}=useSlice(dataset,near);
+  return <article className="dataset-card" ref={host} id={"dataset-"+dataset.id}>
+    <div className="catalog-preview">
+      {data ? <Preview data={data} dataset={dataset}/> : <SliceStatus error={error} retry={retry}/>}
+    </div>
+    <h2>{t(...dataset.name)}</h2>
+    <p className="dataset-subtitle">{t(...dataset.tissue)} · {dataset.assay}</p>
+    <dl className="dataset-facts">
+      <div><dt>{t("Paired positions","配对位点")}</dt><dd>{dataset.count.toLocaleString("en-US")}</dd></div>
+      <div><dt>{t("Published features","发布特征")}</dt><dd>{dataset.dimensions.RNA.toLocaleString("en-US")} RNA + {dataset.dimensions.Protein} {t("protein","蛋白质")}</dd></div>
+      <div><dt>{t("Browsable features","可浏览特征")}</dt><dd>{dataset.coverage.RNA} RNA + {dataset.coverage.Protein} {t("protein","蛋白质")}</dd></div>
+    </dl>
+    <a className="btn primary" href={workspaceHref(dataset.id)}>{t("Open in workspace","在工作台中打开")} <ArrowRight size={15}/></a>
+    <div className="dataset-references">
+      <a href={dataset.source}>{dataset.credit} <ArrowUpRight size={12}/></a>
+      <a href={dataset.paper}>Long et al. (2024) <ArrowUpRight size={12}/></a>
+      <a href={dataset.license}>CC BY 4.0 <ArrowUpRight size={12}/></a>
+    </div>
+  </article>;
 }
+
+export function Datasets({highlight}:{highlight?:DatasetId}) {
+  const t=useText();
+  useEffect(()=>{
+    if(highlight) document.getElementById("dataset-"+highlight)?.scrollIntoView({block:"nearest"});
+  },[highlight]);
+  return <><main className="container inner-page">
+    <div className="kicker"><Database size={15}/>{t("DATASETS","数据集")}</div>
+    <h1>{t("Tissue collections","组织数据集")}</h1>
+    <p className="lede">{t("Explore paired RNA and antibody measurements across tissue sections.","探索不同组织切片上的 RNA 与抗体配对测量。")}</p>
+    <section className="dataset-catalog">{datasets.map(dataset=><DatasetCard key={dataset.id} dataset={dataset}/>)}</section>
+  </main><Foot/></>;
+}
+
 export function Methods() {
   const t = useText();
   const sections = [
@@ -230,8 +192,8 @@ export function Methods() {
     [
       t("Pairing & coordinates", "配对与坐标"),
       t(
-        "We verify unique barcodes, join protein rows to RNA barcodes, and compare both spatial coordinates exactly. The canvas maps the second spatial column to x and the first to downward y with equal scale. Source grid coordinates have no verified physical unit.",
-        "检查条形码唯一性，将蛋白质行按 RNA 条形码重排，再精确比对两列坐标。画布以第二列为横轴、第一列为向下的纵轴，两个轴等比缩放。源网格坐标的物理单位未经核实。",
+        "Unique location IDs link RNA and protein. Lymph node and spleen grids agree exactly. For thymus, ID-linked coordinates agree after a constant origin translation. The canvas uses the same scale on both axes. Source coordinates have no verified physical unit.",
+        "按唯一位点 ID 配对 RNA 和蛋白质。淋巴结与脾脏两模态坐标完全一致；胸腺采用与 ID 对应的坐标，两模态对齐坐标原点后完全一致。画布两轴等比，源坐标的物理单位未经核实。",
       ),
     ],
     [
@@ -251,15 +213,15 @@ export function Methods() {
     [
       t("Guided analysis", "引导式分析"),
       t(
-        "Version 0.1 supports data selection and interactive expression exploration. The planned workflow proceeds through preprocessing, graph construction, clustering, multimodal fusion, then comparison and export. These computation steps await later phases.",
-        "v0.1 支持数据选择和交互式表达探索。计划中的后续步骤依次为预处理、图构建、聚类、多模态融合、比较与导出。计算环节将在后续阶段开发。",
+        "Version 0.2 supports interactive RNA and protein exploration in human lymph node, mouse spleen, and mouse thymus. The planned workflow proceeds through preprocessing, graph construction, clustering, multimodal fusion, then comparison and export. These computation steps await later phases.",
+        "v0.2 支持在人类淋巴结、小鼠脾脏和小鼠胸腺中交互式探索 RNA 与蛋白质表达。计划中的后续步骤依次为预处理、图构建、聚类、多模态融合、比较与导出。计算环节将在后续阶段开发。",
       ),
     ],
     [
       t("References", "参考文献"),
       t(
-        "SpatialGlue provides the original study context for this slice. The PRAGA release supplies the paired H5AD matrices used here. The accompanying label file has no barcode column, so this version does not assign reference labels to spots.",
-        "SpatialGlue 提供切片的原始研究背景，本平台读取 PRAGA 发布的配对 H5AD 矩阵。配套标签文件缺少条形码，本版本未给位点分配参考标签。",
+        "PRAGA provides the lymph node slice. SpatialGlue provides the mouse spleen and thymus slices. Verified reference labels are unavailable in the selected files.",
+        "淋巴结切片来自 PRAGA 发布包，脾脏与胸腺切片来自 SpatialGlue 发布包。所用文件未提供可核验的参考标签映射。",
       ),
     ],
   ];
@@ -306,7 +268,8 @@ export function Methods() {
                 {i === 5 && (
                   <div className="references">
                     <a href={paper}>Long et al. (2024), Nature Methods ↗</a>
-                    <a href={source}>Huang (2024), Dataset for PRAGA ↗</a>
+                    <a href={datasets[0].source}>Huang (2024), Dataset for PRAGA ↗</a>
+                    <a href={datasets[1].source}>Long (2023), Dataset for SpatialGlue ↗</a>
                     <a href="https://github.com/Xubin-s-Lab/PRAGA">
                       PRAGA · GitHub ↗
                     </a>

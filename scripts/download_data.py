@@ -1,4 +1,4 @@
-"""Fetch only human lymph node members of the published PRAGA ZIP via HTTP ranges."""
+"""Fetch the three registered slices from the published ZIPs via HTTP ranges."""
 from pathlib import Path
 import io
 import os
@@ -15,8 +15,9 @@ ROOT = Path(__file__).resolve().parents[1] / "data" / "raw"
 class RemoteZip(io.RawIOBase):
     """A seekable read-only file for zipfile, including servers with caching proxies."""
 
-    def __init__(self):
-        headers = subprocess.check_output(["curl", "-fsSIL", "--retry", "3", URL], text=True)
+    def __init__(self, url=URL):
+        self.url = url
+        headers = subprocess.check_output(["curl", "-fsSIL", "--retry", "3", url], text=True)
         self.size = int(re.findall(r"(?im)^content-length:\s*(\d+)", headers)[-1])
         self.pos = 0
 
@@ -39,33 +40,51 @@ class RemoteZip(io.RawIOBase):
             return b""
         span = f"{self.pos}-{end - 1}"
         data = subprocess.check_output(["curl", "-fsSL", "--retry", "3", "--range", span,
-                                        URL + "?range=" + span])
+                                        self.url + "?range=" + span])
         if len(data) != end - self.pos:
             raise ValueError("Unexpected range length")
         self.pos = end
         return data
 
 
-def main():
-    ROOT.mkdir(exist_ok=True, parents=True)
-    with zipfile.ZipFile(RemoteZip()) as archive:
-        members = ["README.txt", "HLN/adata_ADT.h5ad", "HLN/adata_RNA.h5ad", "HLN/GT_labels.txt"]
-        print(members, flush=True)
-        for name in members:
-            dest = ROOT / Path(name).name
+def extract(url, members):
+    with zipfile.ZipFile(RemoteZip(url)) as archive:
+        for name, dest in members.items():
+            dest.parent.mkdir(exist_ok=True, parents=True)
             info = archive.getinfo(name)
             if dest.exists() and dest.stat().st_size == info.file_size:
                 if zlib.crc32(dest.read_bytes()) == info.CRC:
                     continue
             # Read the compressed member in one request. zipfile verifies its CRC.
             content = archive.read(name)
-            with tempfile.NamedTemporaryFile(dir=ROOT, delete=False) as tmp:
+            with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as tmp:
                 tmp.write(content)
             try:
                 os.replace(tmp.name, dest)
             finally:
                 Path(tmp.name).unlink(missing_ok=True)
-            print(dest.name, info.file_size, flush=True)
+            print(name, info.file_size, flush=True)
+
+
+MOUSE = {"spleen": "Dataset1_Mouse_Spleen1", "thymus": "Dataset3_Mouse_Thymus1"}
+GLUE = "https://zenodo.org/records/10362607/files/Data_SpatialGlue.zip"
+
+
+def main():
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dataset", nargs="?", default="all", choices=["all", "hln", *MOUSE])
+    args = parser.parse_args()
+    if args.dataset in ("all", "hln"):
+        names = ["README.txt", "HLN/adata_ADT.h5ad", "HLN/adata_RNA.h5ad", "HLN/GT_labels.txt"]
+        extract(URL, {n: ROOT / Path(n).name for n in names})
+    mouse = {
+        f"Data_SpatialGlue/{folder}/{name}": ROOT / key / name
+        for key, folder in MOUSE.items() if args.dataset in ("all", key)
+        for name in ("adata_ADT.h5ad", "adata_RNA.h5ad")
+    }
+    if mouse:
+        extract(GLUE, mouse)
 
 
 if __name__ == "__main__":

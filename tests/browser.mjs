@@ -32,7 +32,7 @@ const nav = (n) =>
     .getByRole("link", { name: n, exact: true })
     .click();
 const canvas = page.locator("canvas").first();
-const shots = "docs/screenshots";
+const shots = process.env.STUDIO_SCREENSHOTS || "docs/screenshots/phase2a";
 mkdirSync(shots, { recursive: true });
 async function shot(name, fullPage = false) {
   await page.mouse.move(1, 1);
@@ -57,16 +57,22 @@ async function checkOverflow() {
 }
 try {
   await page.goto(url);
-  await canvas.waitFor();
+  const video = page.locator("video");
+  await video.waitFor();
   assert.equal(await page.locator("html").getAttribute("lang"), "en");
+  assert.equal(await video.evaluate(v=>v.paused),true);
+  assert.equal(await page.locator(".demo-frame img").isVisible(),true);
   await shot("01-home-en");
   await shot("02-home-full", true);
-  await btn("Protein").click();
-  assert.equal(await btn("Protein").getAttribute("aria-pressed"), "true");
   await nav("Datasets");
-  await page.getByRole("heading", { name: "Slice details" }).waitFor();
+  await page.locator(".dataset-card canvas").last().waitFor();
+  assert.equal(await page.locator(".dataset-card canvas").count(),3);
+  for (const id of ["hln","spleen","thymus"]) {
+    const link=page.locator("#dataset-"+id).getByRole("link",{name:"Open in workspace"});
+    assert.equal(await link.getAttribute("href"),"#/workspace/"+id);
+  }
   await shot("03-datasets");
-  await page.getByRole("link", { name: "Open in workspace" }).click();
+  await page.locator("#dataset-hln").getByRole("link", { name: "Open in workspace" }).click();
   await page.getByRole("heading", { name: "Spatial expression" }).waitFor();
   await shot("04-workspace");
   await btn("Choose feature").click();
@@ -117,7 +123,7 @@ try {
   await page.locator("#point-size").focus();
   await page.keyboard.press("ArrowRight");
   assert.equal(await page.locator("output").innerText(), "1.1×");
-  await shot("05-rna");
+  await shot("10-hln-rna");
   await btn("Protein").click();
   await pick("CD163");
   assert.equal(
@@ -127,7 +133,7 @@ try {
   await page.locator("#color-transform").selectOption("log");
   assert.match(await page.locator(".plot-footer").innerText(),/ln\(1\+X\)/);
   await page.locator("#color-transform").selectOption("linear");
-  await shot("06-protein");
+  await shot("11-hln-protein");
   await btn("Multi-view").click();
   assert.equal(await page.locator("canvas").count(), 2);
   await btn("Zoom in").click();
@@ -138,7 +144,7 @@ try {
     ["1.25", "1.25"],
   );
   await btn("Reset view").click();
-  await shot("07-multiview");
+  await shot("12-hln-multiview");
   for (const label of ["Toggle navigation", "Toggle inspector"]) {
     await btn(label).click();
     assert.equal(await btn(label).getAttribute("aria-expanded"), "false");
@@ -155,7 +161,41 @@ try {
       .evaluateAll((cs) => cs.map((c) => c.dataset.feature)),
     ["CD74", "CD163"],
   );
-  await shot("08-workspace-zh");
+  await shot("13-workspace-zh");
+  await btn("Switch to English").click();
+  const selector=page.getByRole("combobox",{name:"Dataset",exact:true});
+  for(const id of ["spleen","thymus"]){
+    const newSlice=JSON.parse(readFileSync("public/data/"+id+".json","utf8"));
+    await selector.selectOption(id);
+    await page.waitForURL("**/#/workspace/"+id);
+    await page.waitForFunction(name=>document.querySelector('canvas')?.dataset.feature===name,newSlice.default.RNA);
+    assert.equal(await page.locator("canvas").count(),2);
+    assert.equal(await canvas.getAttribute("data-zoom"),"1");
+    assert.equal(await details.locator("strong").count(),0);
+    assert.equal(await page.locator("output").innerText(),"1.1×");
+    await shot(id==="spleen" ? "07-spleen-dual" : "08-thymus-dual");
+    await btn("Spatial view").click();
+    await shot(id==="spleen" ? "05-spleen" : "06-thymus");
+    await btn("Protein").click();
+    const features=Object.keys(newSlice.features.Protein);
+    const feature=features.find(n=>!features.some(other=>n!==other && other.includes(n)));
+    await pick(feature);
+    assert.equal(await canvas.getAttribute("data-feature"),feature);
+    const b=await canvas.boundingBox(), xvals=newSlice.spots.map(s=>s[1]), yvals=newSlice.spots.map(s=>s[2]);
+    const x0=Math.min(...xvals), x1=Math.max(...xvals), y0=Math.min(...yvals), y1=Math.max(...yvals);
+    const k=Math.min(.85*b.width/(x1-x0+newSlice.spacing),.88*b.height/(y1-y0+newSlice.spacing));
+    const [id0,x0spot,y0spot]=newSlice.spots[0];
+    await page.mouse.click(b.x+b.width/2+(x0spot-(x0+x1)/2)*k,b.y+b.height/2+(y0spot-(y0+y1)/2)*k);
+    assert.equal(await details.locator("strong").innerText(),id0);
+    assert.equal(await details.locator(".property b").last().innerText(),String(newSlice.features.Protein[feature][0]));
+    await btn("Multi-view").click();
+    await btn("Zoom in").click();
+    assert.deepEqual(await page.locator("canvas").evaluateAll(cs=>cs.map(c=>c.dataset.zoom)),["1.25","1.25"]);
+  }
+  await selector.selectOption("hln");
+  await page.waitForURL("**/#/workspace/hln");
+  assert.equal(await canvas.getAttribute("data-feature"),dataset.default.RNA);
+  await btn("切换到中文").click();
   await page.reload();
   await btn("Switch to English").click();
   await nav("Methods");
@@ -169,6 +209,9 @@ try {
     await page.setViewportSize({ width, height });
     for (const p of ["Home", "Datasets", "Methods", "Workspace"]) {
       await nav(p);
+      await page.getByRole("navigation").getByRole("link",{name:p,exact:true})
+        .and(page.locator('[aria-current="page"]')).waitFor();
+      if (p === "Workspace" || p === "Datasets") await canvas.waitFor();
       await checkOverflow();
     }
   }
@@ -176,16 +219,58 @@ try {
   console.log(
     "PASS: navigation, data, feature search/selection, hover, source values, wheel, drag, reset, point size, paired zoom, panels, language, persisted locale, responsive widths, browser errors.",
   );
-  // A structurally empty response must show a recoverable state.
-  await page.route("**/data/hln.json", (route) =>
-    route.fulfill({ json: { schema: 1, spots: [] } }),
-  );
+  // Test real playback separately with motion enabled.
+  await page.setViewportSize({width:1440,height:900});
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await nav("Home");
+  await btn("Pause demo").waitFor();
+  await page.waitForFunction(()=>document.querySelector("video").currentTime>.2);
+  assert.equal(await video.evaluate(v=>v.muted && v.loop && v.playsInline),true);
+  await video.evaluate(v=>v.currentTime=v.duration-.18);
+  await page.waitForFunction(()=>document.querySelector("video").currentTime<2);
+  await btn("Pause demo").click();
+  assert.equal(await video.evaluate(v=>v.paused),true);
+  await btn("Play demo").click();
+  await btn("Pause demo").waitFor();
+  await page.locator("footer").scrollIntoViewIfNeeded();
+  await btn("Play demo").waitFor();
+  assert.equal(await video.evaluate(v=>v.paused),true);
+  await page.addInitScript(()=>{
+    HTMLMediaElement.prototype.play=()=>{
+      document.documentElement.dataset.blockedAutoplay="true";
+      return Promise.reject(new DOMException("Blocked","NotAllowedError"));
+    };
+  });
   await page.reload();
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.waitForFunction(()=>document.documentElement.dataset.blockedAutoplay==="true");
+  await btn("Play demo").waitFor();
+  assert.equal(await video.evaluate(v=>v.paused),true);
+  await page.waitForFunction(()=>document.querySelector(".demo-frame img")?.naturalWidth>0);
+  await page.getByRole("link",{name:"Launch workspace"}).waitFor();
+  // Inject a delayed invalid dataset response on a fresh navigation.
+  await page.goto(url+"/#/workspace/thymus");
+  // A structurally empty response must show a recoverable state.
+  await page.route("**/data/thymus.json", async (route) => {
+    await page.waitForTimeout(550);
+    await route.fulfill({ json: { schema: 1, spots: [] } });
+  });
+  await page.reload();
+  await page.getByText("Loading tissue section…").waitFor();
   await btn("Retry").waitFor();
-  await page.unroute("**/data/hln.json");
+  await page.unroute("**/data/thymus.json");
   await btn("Retry").click();
   await canvas.waitFor();
-  console.log("PASS: empty slice and recovery.");
+  await page.route("**/media/workspace-demo.webm",route=>route.fulfill({
+    contentType:"video/webm",body:"invalid media",
+  }));
+  await page.goto(url);
+  await page.locator("video").evaluate(v=>{v.preload="auto";v.load();});
+  await page.waitForFunction(()=>!!document.querySelector("video").error);
+  await page.waitForFunction(()=>document.querySelector(".demo-frame img")?.naturalWidth>0);
+  assert.equal(await btn("Play demo").count(),0);
+  assert.deepEqual(errors, []);
+  console.log("PASS: 3 registered slices, source spot details, shared layouts, looping/pause/offscreen video, reduced motion, autoplay fallback, loading and retry.");
   if (process.env.STUDIO_RECORD === "1") {
     const viewport = { width: 1440, height: 900 };
     const demo = await browser.newPage({
@@ -195,17 +280,21 @@ try {
     const hold = () => demo.waitForTimeout(950);
     const action = (name) => demo.getByRole("button", { name, exact: true }).click();
     await demo.goto(url);
-    await demo.locator("canvas").waitFor();
+    await demo.getByRole("button",{name:"Pause demo"}).waitFor();
     await hold();
     await demo.getByRole("link", { name: "Explore datasets" }).click();
     await hold();
-    await demo.getByRole("link", { name: "Open in workspace" }).click();
+    await demo.locator("#dataset-hln").getByRole("link", { name: "Open in workspace" }).click();
+    await demo.getByRole("combobox",{name:"Dataset",exact:true}).selectOption("spleen");
+    await demo.waitForURL("**/#/workspace/spleen");
     await hold();
     await action("Choose feature");
-    await demo.getByRole("textbox", { name: "Search features" }).pressSequentially("CD74", { delay: 160 });
+    await demo.getByRole("textbox", { name: "Search features" }).pressSequentially("Cd74", { delay: 160 });
     await hold();
-    await action("CD74");
+    await action("Cd74");
     await hold();
+    const plot=await demo.locator("canvas").boundingBox();
+    const atX=plot.x+plot.width*.45,atY=plot.y+plot.height*.5;
     await demo.mouse.click(atX, atY);
     await hold();
     await demo.mouse.wheel(0,-280);
@@ -222,8 +311,8 @@ try {
     await action("切换到中文");
     await hold();
     await demo.close();
-    await video.saveAs(shots+"/exploration.webm");
-    console.log("Recorded exploration.webm");
+    await video.saveAs(shots+"/site-walkthrough.webm");
+    console.log("Recorded site-walkthrough.webm");
   }
 } finally {
   await browser.close();

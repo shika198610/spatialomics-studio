@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   BookOpen,
   BoxSelect,
@@ -20,10 +20,12 @@ import {
   Search,
   SlidersHorizontal,
 } from "lucide-react";
-import { Legend, Plot, PlotTools, origin, defaultScales } from "./Plot";
-import { ModSwitch } from "./Shared";
-import type { Modality, Slice } from "./data";
+import { Legend, Plot, PlotTools, origin, type DisplayScale } from "./Plot";
+import { ModSwitch, SliceStatus } from "./Shared";
+import { useSlice, type Modality, type Slice } from "./data";
+import { datasets, workspaceHref, type Dataset } from "./datasets";
 import { useText } from "./i18n";
+import { SlidingIndicator } from "./SlidingIndicator";
 
 function FeaturePicker({
   names,
@@ -38,17 +40,23 @@ function FeaturePicker({
     [open, setOpen] = useState(false),
     [query, setQuery] = useState(""),
     host = useRef<HTMLDivElement>(null),
-    trigger = useRef<HTMLButtonElement>(null);
+    trigger = useRef<HTMLButtonElement>(null),
+    input = useRef<HTMLInputElement>(null);
+  const id = useId();
   const filtered = names
     .filter((n) => n.toLowerCase().includes(query.trim().toLowerCase()))
     .sort();
   useEffect(() => {
+    if (!open) return;
     function outside(e: PointerEvent) {
       if (!host.current?.contains(e.target as Node)) setOpen(false);
     }
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
-  }, []);
+  }, [open]);
+  useLayoutEffect(() => {
+    if (open) input.current?.focus({ preventScroll: true });
+  }, [open]);
   function select(name: string) {
     change(name);
     setOpen(false);
@@ -58,8 +66,11 @@ function FeaturePicker({
     <div
       className="picker"
       ref={host}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
       onKeyDown={(e) => {
-        if (e.key === "Escape") {
+        if (open && e.key === "Escape") {
           setOpen(false);
           trigger.current?.focus();
         }
@@ -69,6 +80,7 @@ function FeaturePicker({
         ref={trigger}
         className="select-feature"
         aria-expanded={open}
+        aria-controls={id}
         aria-label={t("Choose feature", "选择特征")}
         onClick={() => {
           setQuery("");
@@ -78,12 +90,12 @@ function FeaturePicker({
         {current}
         <ChevronDown size={15} />
       </button>
-      {open && (
-        <div className="picker-pop">
+        <div className="picker-pop floating-surface" id={id}
+          data-open={open} inert={!open} aria-hidden={!open}>
           <label>
             <Search size={15} />
             <input
-              autoFocus
+              ref={input}
               aria-label={t("Search features", "搜索特征")}
               placeholder={t("Search features…", "搜索特征…")}
               value={query}
@@ -106,55 +118,71 @@ function FeaturePicker({
             )}
           </div>
         </div>
-      )}
     </div>
   );
 }
-export function Workspace({ data }: { data: Slice }) {
-  const t = useText(),
-    [mod, setMod] = useState<Modality>("RNA"),
-    [features, setFeatures] = useState(data.default);
-  const [multi, setMulti] = useState(false),
-    [left, setLeft] = useState(() => window.innerWidth > 1100),
-    [right, setRight] = useState(() => window.innerWidth > 720);
-  const [size, setSize] = useState(1),
-    [view, setView] = useState(origin),
-    [selected, setSelected] = useState<number | null>(null);
-  const [scales, setScales] = useState(defaultScales);
-  const visible: Modality[] = multi ? ["RNA", "Protein"] : [mod];
-  const current = features[mod],
-    spot = selected === null ? null : data.spots[selected];
-  const modalityName = (m: Modality) =>
-    m === "RNA" ? "RNA" : t("Protein", "蛋白质");
+export function Workspace({ dataset }: { dataset: Dataset }) {
+  const t = useText();
+  const {data,error,retry} = useSlice(dataset);
+  const [multi, setMulti] = useState(false);
+  const [left, setLeft] = useState(() => window.innerWidth > 1100);
+  const [right, setRight] = useState(() => window.innerWidth > 720);
+  const [size, setSize] = useState(1);
+  const layout = { multi, left, right, size, setLeft, setRight, setSize };
   return (
     <main className="workbench">
       <div className="workbar">
         <div className="work-breadcrumb">
           <Database size={15} />
-          <a href="#/datasets">Human Lymph Node</a>
+          <select className="dataset-switch" aria-label={t("Dataset","数据集")} value={dataset.id}
+            onChange={e => {const next = datasets.find(d=>d.id===e.target.value); if(next) location.hash=workspaceHref(next.id);}}>
+            {datasets.map(d=><option value={d.id} key={d.id}>{t(...d.name)}</option>)}
+          </select>
           <i>/</i>
           <b>{t("Explore", "探索")}</b>
         </div>
         <div className="layout-switch segment">
           <button aria-pressed={!multi} onClick={() => setMulti(false)}>
-            <Scan size={14} />
-            {t("Spatial view", "空间视图")}
+            <Scan size={14} />{t("Spatial view", "空间视图")}
           </button>
           <button aria-pressed={multi} onClick={() => setMulti(true)}>
-            <Columns2 size={14} />
-            {t("Multi-view", "多视图")}
+            <Columns2 size={14} />{t("Multi-view", "多视图")}
           </button>
+          <SlidingIndicator kind="segment" selected={multi} />
         </div>
       </div>
+      {data ? <WorkspaceContent key={dataset.id} dataset={dataset} data={data} layout={layout} />
+            : <SliceStatus error={error} retry={retry}/>}
+    </main>
+  );
+}
+
+function WorkspaceContent({ dataset, data, layout }: {
+  dataset:Dataset; data:Slice;
+  layout: {multi:boolean;left:boolean;right:boolean;size:number;
+    setLeft:(open:boolean)=>void;setRight:(open:boolean)=>void;setSize:(size:number)=>void};
+}) {
+  const t = useText();
+  const {multi,left,right,size,setLeft,setRight,setSize}=layout;
+  const [mod,setMod]=useState<Modality>("RNA");
+  const [features,setFeatures]=useState(data.default);
+  const [view,setView]=useState(origin);
+  const [selected,setSelected]=useState<number|null>(null);
+  const [scales,setScales]=useState<Record<Modality, DisplayScale>>(dataset.scales);
+  const visible: Modality[] = multi ? ["RNA", "Protein"] : [mod];
+  const current = features[mod], spot = selected === null ? null : data.spots[selected];
+  const modalityName = (m: Modality) => m === "RNA" ? "RNA" : t("Protein","蛋白质");
+  return (
       <div
         className={
           "workgrid " + (left ? "left-open " : "") + (right ? "right-open" : "")
         }
       >
-        <aside className="rail">
+        <aside className="rail" id="workspace-navigation">
           <button
             className="rail-toggle"
             aria-expanded={left}
+            aria-controls="workspace-navigation"
             aria-label={t("Toggle navigation", "折叠或展开导航")}
             title={t("Toggle navigation", "折叠或展开导航")}
             onClick={() => setLeft(!left)}
@@ -183,14 +211,13 @@ export function Workspace({ data }: { data: Slice }) {
               </div>
             );
           })}
-          {left && (
-            <small className="rail-note">
+            <small className="rail-note" aria-hidden={!left}>
               {t("Locked modules are planned.", "带锁模块尚在规划中。")}
             </small>
-          )}
           <a
             className="rail-item rail-guide"
             href="#/methods"
+            aria-label={t("Guided analysis", "引导式分析")}
             title={t("Guided analysis", "引导式分析")}
           >
             <BookOpen size={16} />
@@ -215,6 +242,7 @@ export function Workspace({ data }: { data: Slice }) {
               title={t("Toggle inspector", "折叠或展开检查器")}
               aria-label={t("Toggle inspector", "折叠或展开检查器")}
               aria-expanded={right}
+              aria-controls="workspace-inspector"
               onClick={() => setRight(!right)}
             >
               {right ? (
@@ -226,7 +254,7 @@ export function Workspace({ data }: { data: Slice }) {
           </div>
           <div className={"plots " + (multi ? "double" : "")}>
             {visible.map((m) => (
-              <section className="plot-panel" key={m}>
+              <section className="plot-panel dataset-arrive" key={m}>
                 <div className="plot-header">
                   <span>
                     <i />
@@ -265,7 +293,7 @@ export function Workspace({ data }: { data: Slice }) {
             </div>
           </div>
         </div>
-        {right && (
+        <div className="inspector-frame" id="workspace-inspector" inert={!right} aria-hidden={!right}>
           <aside className="inspector">
             <div className="inspector-title">
               <SlidersHorizontal size={16} />
@@ -359,19 +387,18 @@ export function Workspace({ data }: { data: Slice }) {
               ) : (
                 <p>
                   {t(
-                    "Select a spot on the canvas to inspect its barcode, coordinates, and expression.",
-                    "点击画布中的位点，查看条形码、坐标与表达值。",
+                    "Select a spot to inspect its ID, coordinates, and expression.",
+                    "点击画布中的位点，查看 ID、坐标与表达值。",
                   )}
                 </p>
               )}
             </section>
             <div className="inspector-end">
               {data.spots.length.toLocaleString("en-US")}{" "}
-              {t("paired spots", "个配对位点")} · HLN
+              {t("paired spots", "个配对位点")}
             </div>
           </aside>
-        )}
+        </div>
       </div>
-    </main>
   );
 }

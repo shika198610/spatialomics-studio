@@ -1,27 +1,34 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Globe2 } from "lucide-react";
-import { useSlice } from "./data";
+import { defaultDataset, getDataset, isDatasetId } from "./datasets";
 import { Locale, zhSaved } from "./i18n";
 import { Brand } from "./Shared";
 import { Home, Datasets, Methods } from "./Pages";
 import { Workspace } from "./Workspace";
+import { SlidingIndicator } from "./SlidingIndicator";
 import "./style.css";
 
-const getPage = () => location.hash.replace(/^#\/?/, "") || "home";
+function readRoute() {
+  const [path, id, extra] = location.hash.replace(/^#\/?/, "").split("/");
+  if (extra !== undefined || (id !== undefined && (!["workspace","datasets"].includes(path) || !isDatasetId(id)))) {
+    return { page: "404", dataset: undefined };
+  }
+  return { page: path || "home", dataset: id && isDatasetId(id) ? id : undefined };
+}
 function App() {
   const [zh, setZh] = useState(zhSaved),
-    [page, setPage] = useState(getPage),
-    [retry, setRetry] = useState(0);
-  const { data, error } = useSlice(retry);
+    [route, setRoute] = useState(readRoute);
+  const {page, dataset} = route;
   useEffect(() => {
     const go = () => {
-      setPage(getPage());
-      window.scrollTo(0, 0);
+      const next = readRoute();
+      if (next.page !== page || !next.dataset) window.scrollTo(0,0);
+      setRoute(next);
     };
     window.addEventListener("hashchange", go);
     return () => window.removeEventListener("hashchange", go);
-  }, []);
+  }, [page]);
   useEffect(() => {
     document.documentElement.lang = zh ? "zh-CN" : "en";
     try {
@@ -52,6 +59,7 @@ function App() {
                 {v}
               </a>
             ))}
+            <SlidingIndicator kind="nav" selected={page} />
           </nav>
           <button
             className="lang"
@@ -63,42 +71,22 @@ function App() {
           </button>
         </div>
       </header>
-      {page === "methods" ? (
-        <Methods />
-      ) : !(page in names) ? (
-        <div className="message">
-          <h1>404</h1>
-          <a href="#/">{names.home}</a>
-        </div>
-      ) : !data ? (
-        <div className="message" role="status">
-          {error ? (
-            <>
-              <p>
-                {zh
-                  ? "无法读取切片，请检查数据文件并重试。"
-                  : "Could not read the slice. Check the data file and retry."}
-              </p>
-              <button
-                className="btn secondary"
-                onClick={() => setRetry(retry + 1)}
-              >
-                {zh ? "重试" : "Retry"}
-              </button>
-            </>
-          ) : zh ? (
-            "正在读取切片…"
-          ) : (
-            "Loading tissue section…"
-          )}
-        </div>
-      ) : page === "home" ? (
-        <Home data={data} />
-      ) : page === "datasets" ? (
-        <Datasets data={data} />
-      ) : (
-        <Workspace data={data} />
-      )}
+      <div className="route-content" key={page}>
+        {page === "methods" ? (
+          <Methods />
+        ) : !Object.hasOwn(names, page) ? (
+          <div className="message">
+            <h1>404</h1>
+            <a href="#/">{names.home}</a>
+          </div>
+        ) : page === "home" ? (
+          <Home />
+        ) : page === "datasets" ? (
+          <Datasets highlight={dataset} />
+        ) : (
+          <Workspace dataset={getDataset(dataset ?? defaultDataset)} />
+        )}
+      </div>
     </Locale.Provider>
   );
 }

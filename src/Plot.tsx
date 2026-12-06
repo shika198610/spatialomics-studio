@@ -129,7 +129,7 @@ export function Plot({
     host = useRef<HTMLDivElement>(null);
   const t = useText(),
     [box, setBox] = useState([1, 1]),
-    [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(
+    [hover, setHover] = useState<{ i: number; x: number; y: number; open: boolean } | null>(
       null,
     );
   const drag = useRef<{ x: number; y: number; v: View; moved: boolean } | null>(
@@ -217,7 +217,7 @@ export function Plot({
     const el = ref.current!;
     function wheel(e: WheelEvent) {
       e.preventDefault();
-      setHover(null);
+      setHover(previous => previous?.open ? { ...previous, open: false } : previous);
       const b = el.getBoundingClientRect(),
         dx = e.clientX - b.left - w / 2,
         dy = e.clientY - b.top - h / 2;
@@ -256,6 +256,10 @@ export function Plot({
       }
     return nearest;
   }
+
+  function dismissHover() {
+    setHover(previous => previous?.open ? { ...previous, open: false } : previous);
+  }
   return (
     <div
       ref={host}
@@ -271,7 +275,7 @@ export function Plot({
           if (e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           drag.current = { x: e.clientX, y: e.clientY, v: view, moved: false };
-          setHover(null);
+          dismissHover();
         }}
         onPointerMove={(e) => {
           const d = drag.current;
@@ -287,7 +291,8 @@ export function Plot({
             x = e.clientX - b.left,
             y = e.clientY - b.top,
             i = hit(x, y);
-          setHover(i < 0 ? null : { i, x, y });
+          if (i < 0) dismissHover();
+          else setHover({ i, x, y, open: true });
         }}
         onPointerUp={(e) => {
           if (drag.current && !drag.current.moved) {
@@ -299,27 +304,28 @@ export function Plot({
         }}
         onPointerCancel={() => {
           drag.current = null;
+          dismissHover();
         }}
-        onPointerLeave={() => setHover(null)}
+        onPointerLeave={dismissHover}
       />
       <div className="axis" aria-hidden="true">
         <i />x<span>y</span>
       </div>
-      {hover && (
         <div
-          className="tooltip"
+          className="tooltip floating-surface"
           role="status"
+          data-open={!!hover?.open}
+          aria-hidden={!hover?.open}
           style={{
-            left: Math.max(3, Math.min(w - 195, hover.x + 12)),
-            top: Math.max(3, Math.min(h - 66, hover.y + 12)),
+            left: Math.max(3, Math.min(w - 195, (hover?.x ?? 0) + 12)),
+            top: Math.max(3, Math.min(h - 66, (hover?.y ?? 0) + 12)),
           }}
         >
-          <b>{data.spots[hover.i][0]}</b>
+          {hover && <><b>{data.spots[hover.i][0]}</b>
           <span>
             {feature} · X = {values[hover.i]}
-          </span>
+          </span></>}
         </div>
-      )}
     </div>
   );
 }

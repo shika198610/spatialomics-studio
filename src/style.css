@@ -18,6 +18,13 @@
   --purple-accent: #8b5cf6;
   --purple-light: #a78bfa;
   --purple-subtle: #ede9fe;
+  --motion-fast: 120ms;
+  --motion-normal: 180ms;
+  --motion-layout: 250ms;
+  --motion-reveal: 430ms;
+  --motion-stagger: 35ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   font-family:
     Inter,
@@ -52,24 +59,28 @@ button {
 }
 button,
 a,
-input {
+input,
+select {
   outline-offset: 4px;
 }
 button:focus-visible,
 a:focus-visible,
-input:focus-visible {
+input:focus-visible,
+select:focus-visible {
   outline: 2px solid var(--blue);
 }
 a,
-button {
+button,
+select {
   transition:
-    color 0.16s,
-    background-color 0.16s,
-    border-color 0.16s;
+    color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-normal) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
 }
-button:active,
-.btn:active {
-  transform: translateY(1px);
+button:not(:disabled):active {
+  transform: scale(.97);
 }
 h1,
 h2,
@@ -126,6 +137,8 @@ footer {
   font-weight: 420;
 }
 .header-in nav {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-self: stretch;
   gap: 30px;
@@ -139,16 +152,27 @@ footer {
   color: #64646c;
 }
 .header-in nav a[aria-current],
-.header-in nav a:hover {
+.header-in nav a:hover,
+.header-in nav a:focus-visible {
   color: var(--deep);
 }
-.header-in nav a[aria-current]:after {
+.header-in nav a::before {
   content: "";
   position: absolute;
+  z-index: -1;
+  inset: 26% -8px;
+  border-radius: 5px;
+  background: var(--surface);
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+.header-in nav a:hover::before,
+.header-in nav a:focus-visible::before { opacity: 1; }
+.header-in nav a:active::before { background: var(--selected); }
+.nav-indicator {
   bottom: -1px;
   background: var(--blue);
   height: 2px;
-  width: 100%;
 }
 .lang {
   margin-left: auto;
@@ -286,6 +310,8 @@ footer {
   color: #c5c7ce;
 }
 .segment {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   background: #f0f1f3;
   padding: 3px;
@@ -305,9 +331,28 @@ footer {
 }
 .segment button[aria-pressed="true"] {
   color: var(--deep);
+}
+.segment-indicator {
+  inset-block: 3px;
   background: #fff;
   box-shadow: 0 1px 3px #0001;
+  border-radius: 3px;
+  z-index: -1;
 }
+.nav-indicator,
+.segment-indicator {
+  position: absolute;
+  left: 0;
+  pointer-events: none;
+  opacity: 0;
+  width: var(--indicator-width, 0px);
+  transform: translateX(var(--indicator-x, 0px));
+  transition: transform var(--motion-layout) var(--ease-out),
+    width var(--motion-layout) var(--ease-out),
+    opacity var(--motion-fast) var(--ease-out);
+}
+.nav-indicator[data-positioned],
+.segment-indicator[data-positioned] { opacity: 1; }
 .instrument .segment {
   background: #111215;
   border: 1px solid #33343b;
@@ -320,14 +365,15 @@ footer {
   padding: 4px 9px;
 }
 .instrument .segment button[aria-pressed="true"] {
-  background: #343943;
   color: #d8e6ff;
 }
+.instrument .segment-indicator { inset-block: 2px; background: #343943; }
 .instrument-stage {
   position: relative;
   height: clamp(255px, 21.8vw, 355px);
   background-color: #131518;
 }
+.preview-data { height: 100%; }
 .stage-caption {
   position: absolute;
   z-index: 1;
@@ -764,19 +810,21 @@ footer a {
   color: var(--blue);
 }
 .workgrid {
+  --rail-width: 154px;
+  --inspect-width: 252px;
   --rail: 49px;
   --inspect: 0px;
   flex: 1;
   display: grid;
   grid-template-columns: var(--rail) minmax(0, 1fr) var(--inspect);
   min-height: 0;
-  transition: grid-template-columns 0.22s ease;
+  transition: grid-template-columns var(--motion-layout) var(--ease-in-out);
 }
 .workgrid.left-open {
-  --rail: 154px;
+  --rail: var(--rail-width);
 }
 .workgrid.right-open {
-  --inspect: 252px;
+  --inspect: var(--inspect-width);
 }
 .rail,
 .inspector {
@@ -786,6 +834,7 @@ footer a {
   overflow: auto;
 }
 .rail {
+  overflow-x: hidden;
   border-right: 1px solid var(--border);
   padding: 10px 6px;
   background: var(--subtle);
@@ -796,11 +845,9 @@ footer a {
   display: grid;
   place-items: center;
   margin: 0 0 16px;
-  align-self: flex-start;
-  color: var(--muted);
-}
-.left-open .rail-toggle {
   align-self: flex-end;
+  color: var(--muted);
+  border-radius: 4px;
 }
 .rail-item {
   display: flex;
@@ -813,12 +860,15 @@ footer a {
   border-radius: 4px;
 }
 .rail-item span,
-.rail-item .lucide-lock-keyhole {
-  display: none;
+.rail-item .lucide-lock-keyhole,
+.rail-note {
+  opacity: 0;
+  transition: opacity var(--motion-normal) var(--ease-out);
 }
 .left-open .rail-item span,
-.left-open .rail-item .lucide-lock-keyhole {
-  display: block;
+.left-open .rail-item .lucide-lock-keyhole,
+.left-open .rail-note {
+  opacity: 1;
 }
 .rail-item .lucide-lock-keyhole {
   margin-left: auto;
@@ -832,6 +882,7 @@ footer a {
   color: #73737b;
 }
 .rail-note {
+  min-width: 118px;
   padding: 10px 7px;
   color: var(--muted);
   font-size: 11px;
@@ -939,9 +990,24 @@ footer a {
 .canvas-status small {
   font: 11px var(--mono);
 }
+.inspector-frame {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
 .inspector {
+  flex: 0 0 var(--inspect-width);
   border-left: 1px solid var(--border);
   background: #fff;
+  opacity: 0;
+  transform: translateX(8px);
+  transition: opacity var(--motion-normal) var(--ease-out),
+    transform var(--motion-layout) var(--ease-in-out);
+}
+.right-open .inspector {
+  opacity: 1;
+  transform: none;
 }
 .inspector-title {
   padding: 19px 18px;
@@ -1089,11 +1155,9 @@ output {
   display: none;
 }
 @media (min-width: 1650px) {
-  .workgrid.right-open {
-    --inspect: 290px;
-  }
-  .workgrid.left-open {
-    --rail: 172px;
+  .workgrid {
+    --inspect-width: 290px;
+    --rail-width: 172px;
   }
   .canvas-column {
     padding: 28px 30px 16px;
@@ -1106,8 +1170,8 @@ output {
   .header-in {
     gap: 32px;
   }
-  .workgrid.right-open {
-    --inspect: 216px;
+  .workgrid {
+    --inspect-width: 216px;
   }
   .canvas-column {
     padding: 15px 12px 10px;
@@ -1292,24 +1356,44 @@ output {
     --inspect: 0px;
     position: relative;
   }
-  .workgrid.left-open .rail {
+  .workgrid .rail {
     position: absolute;
     z-index: 3;
     inset: 0 auto 0 0;
+    width: 40px;
+    transition: width var(--motion-layout) var(--ease-in-out);
+  }
+  .workgrid.left-open .rail {
     width: 155px;
   }
   .rail {
     padding: 6px 2px;
   }
-  .workgrid.left-open .canvas-column {
+  .workgrid .canvas-column {
     grid-column: 2;
   }
-  .inspector {
+  .workgrid {
+    --inspect-width: min(235px, 74vw);
+    overflow: clip;
+  }
+  .inspector-frame {
     position: absolute;
     z-index: 2;
     inset: 74px 0 0 auto;
-    width: min(235px, 74vw);
+    width: var(--inspect-width);
     box-shadow: -2px 1px 8px #0001;
+    opacity: 0;
+    transform: translateX(12px);
+    transition: transform var(--motion-layout) var(--ease-out),
+      opacity var(--motion-normal) var(--ease-out);
+  }
+  .right-open .inspector-frame {
+    opacity: 1;
+    transform: none;
+  }
+  .inspector {
+    opacity: 1;
+    transform: none;
   }
   .canvas-column {
     padding: 12px 8px 8px;
@@ -1355,5 +1439,266 @@ output {
     transition: none !important;
     animation: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+.product-demo {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #28292e;
+  border-radius: 10px;
+  background: var(--ink);
+}
+.demo-frame { position: relative; aspect-ratio: 16 / 9; background: #f7f7f8; }
+.demo-frame video, .demo-frame img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.product-demo figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 45px;
+  padding: 0 12px 0 15px;
+  color: #e8e8ed;
+  font: 11px var(--mono);
+}
+.product-demo figcaption span span { color: #92939c; }
+.demo-toggle {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 27px;
+  border: 1px solid #474952;
+  border-radius: 4px;
+  color: inherit;
+}
+.demo-toggle:hover { background: #343943; color: #d8e6ff; }
+.demo-toggle:focus-visible { outline-color: var(--light); }
+.dataset-catalog {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 24px;
+  margin-top: 34px;
+}
+.dataset-card {
+  min-width: 0;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--border);
+  scroll-margin: 24px;
+}
+.dataset-card h2 { font-size: clamp(23px,2.1vw,34px); margin-top: 19px; }
+.dataset-subtitle { margin-top: 8px; color: var(--muted); font-size: 13px; }
+.catalog-preview { min-height: 302px; border-radius: 10px; background: var(--surface); }
+.catalog-preview .instrument-stage, .catalog-preview .slice-status { height: 199px; }
+.catalog-preview .instrument-foot, .catalog-preview .instrument-head { padding-inline: 10px; }
+.catalog-preview .instrument-foot .inline { font-size: 10px; }
+.catalog-preview .legend i { width: 49px; }
+.dataset-facts { margin: 19px 0; }
+.dataset-facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px;
+  border-top: 1px solid var(--border);
+  padding: 7px 0;
+  font-size: 12px;
+}
+.dataset-facts dt { color: var(--muted); }
+.dataset-facts dd { margin: 0; text-align: right; }
+.dataset-references {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 11px;
+  margin-top: 13px;
+}
+.dataset-references a { display: inline-flex; align-items: center; gap: 3px; color: var(--deep); }
+.dataset-references a:hover { text-decoration: underline; }
+.dataset-switch {
+  max-width: 100%;
+  padding: 5px 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--deep);
+}
+.work-breadcrumb { min-width: 0; }
+.work-breadcrumb select { min-width: 0; }
+.slice-status { display: grid; place-content: center; gap: 12px; padding: 20px; }
+.picker-pop input:focus-visible { outline-offset: 1px; }
+
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: scale(.975); }
+.primary:hover { box-shadow: 0 3px 9px #1d4ed833; }
+.primary:active { box-shadow: 0 0 0 #1d4ed800; }
+.brand:hover { color: var(--deep); }
+.brand:active { transform: scale(.985); }
+
+:is(.rail-toggle, .icon-btn, .lang, .plot-tools button, .segment button):is(:hover, :focus-visible) {
+  color: var(--deep);
+  background-color: #dbeafe73;
+}
+:is(.rail-toggle, .icon-btn, .lang, .plot-tools button, .segment button):active {
+  background-color: var(--selected);
+}
+.instrument :is(.plot-tools button, .segment button):is(:hover, :focus-visible),
+.demo-toggle:is(:hover, :focus-visible) {
+  background-color: #343943;
+  color: #d8e6ff;
+}
+.plot-tools button:focus-visible,
+.rail-item:focus-visible,
+.catalog-row:focus-visible { outline-offset: -2px; }
+.plot-tools button:focus-visible { position: relative; z-index: 1; }
+
+:is(.rail-guide, .method-layout aside button, .workflow-grid > a):is(:hover, :focus-visible) {
+  color: var(--deep);
+  background-color: var(--surface);
+}
+:is(.rail-guide, .method-layout aside button, .workflow-grid > a):active {
+  background-color: var(--selected);
+}
+.catalog-row:is(:hover, :focus-visible) {
+  background-color: var(--subtle);
+  border-color: #bfd3fb;
+}
+.catalog-row:active { background-color: #dbeafe73; }
+.catalog-icon,
+.catalog-row h3,
+.workflow h3,
+.dataset-card {
+  transition: color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-normal) var(--ease-out),
+    border-color var(--motion-normal) var(--ease-out);
+}
+.catalog-row:is(:hover, :focus-visible) .catalog-icon {
+  color: var(--deep);
+  border-color: #bfd3fb;
+  background-color: #dbeafe73;
+}
+.dataset-card:is(:hover, :focus-within) { border-bottom-color: #bfd3fb; }
+.catalog-row > svg,
+.btn > svg,
+.text-link > svg {
+  transition: color var(--motion-fast) var(--ease-out),
+    transform var(--motion-normal) var(--ease-out);
+}
+:is(.catalog-row, .btn, .text-link):is(:hover, :focus-visible) > svg {
+  transform: translateX(3px);
+}
+:is(.catalog-row, .text-link):is(:hover, :focus-visible) > svg { color: var(--deep); }
+footer a:hover, .clear:hover { color: var(--deep); text-decoration: underline; }
+
+:is(.select-feature, .dataset-switch):is(:hover, :focus-visible, [aria-expanded="true"], :open) {
+  border-color: var(--blue);
+  background-color: var(--subtle);
+}
+.select-feature svg { transition: transform var(--motion-normal) var(--ease-out); }
+.select-feature[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+.floating-surface {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  pointer-events: none;
+  transition: opacity var(--motion-fast) var(--ease-out),
+    transform var(--motion-normal) var(--ease-out),
+    visibility 0s linear var(--motion-normal);
+}
+.floating-surface[data-open="true"] {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.picker-pop[data-open="true"] { pointer-events: auto; }
+.picker-pop button:focus-visible { outline-offset: -2px; }
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+  :is(.dataset-switch, select.select-feature),
+  :is(.dataset-switch, select.select-feature)::picker(select) {
+    appearance: base-select;
+  }
+  :is(.dataset-switch, select.select-feature) { gap: 8px; }
+  :is(.dataset-switch, select.select-feature)::picker-icon {
+    transition: transform var(--motion-normal) var(--ease-out);
+  }
+  :is(.dataset-switch, select.select-feature):open::picker-icon { transform: rotate(180deg); }
+  :is(.dataset-switch, select.select-feature)::picker(select) {
+    margin-top: 4px;
+    padding: 3px;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    box-shadow: 0 4px 12px #0001;
+    opacity: 0;
+    transform: translateY(-5px);
+    transition: opacity var(--motion-fast) var(--ease-out),
+      transform var(--motion-normal) var(--ease-out),
+      display var(--motion-normal) allow-discrete,
+      overlay var(--motion-normal) allow-discrete;
+  }
+  :is(.dataset-switch, select.select-feature):open::picker(select) {
+    opacity: 1;
+    transform: none;
+  }
+  @starting-style {
+    :is(.dataset-switch, select.select-feature):open::picker(select) {
+      opacity: 0;
+      transform: translateY(-5px);
+    }
+  }
+  :is(.dataset-switch, select.select-feature) option {
+    padding: 6px 8px;
+    border-radius: 3px;
+    transition: color var(--motion-fast) var(--ease-out),
+      background-color var(--motion-fast) var(--ease-out);
+  }
+  :is(.dataset-switch, select.select-feature) option:is(:hover, :focus-visible, :checked) {
+    background-color: var(--selected);
+    color: var(--deep);
+  }
+}
+
+@media (max-width: 950px) {
+  .dataset-catalog { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 580px) {
+  .dataset-catalog { grid-template-columns: minmax(0,1fr); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes route-enter {
+    from { opacity: .82; transform: translateY(5px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes arrive {
+    from { opacity: .68; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes settle-in { from { opacity: .72; } to { opacity: 1; } }
+  .route-content { animation: route-enter var(--motion-layout) var(--ease-out) backwards; }
+  .hero-copy > *, .hero-reveal, .home-section.in-view {
+    animation: arrive var(--motion-reveal) var(--ease-out) backwards;
+  }
+  .hero-copy > h1 { animation-delay: var(--motion-stagger); }
+  .hero-copy > p { animation-delay: calc(2 * var(--motion-stagger)); }
+  .hero-copy > .actions, .hero-reveal { animation-delay: calc(3 * var(--motion-stagger)); }
+  .dataset-arrive, .slice-status { animation: settle-in var(--motion-normal) var(--ease-out); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-normal: 0ms;
+    --motion-layout: 0ms;
+  }
+  :is(.btn, button, .brand):is(:hover, :active),
+  :is(.catalog-row, .btn, .text-link):is(:hover, :focus-visible) > svg {
+    transform: none;
   }
 }
