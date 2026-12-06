@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Dataset } from "./datasets";
 
-export type Modality = "RNA" | "Protein";
+export type Modality = string;
 export type Spot = [string, number, number];
 export interface Slice {
   schema: 1;
@@ -31,7 +31,7 @@ export function useSlice(dataset: Dataset, enabled = true) {
             !Number.isFinite(d.spacing) || d.spacing <= 0 ||
             d.spots.some(([id,x,y]) => !id || !Number.isFinite(x) || !Number.isFinite(y)))
           throw Error("Slice format");
-        for (const m of ["RNA", "Protein"] as const) {
+        for (const m of dataset.modalities) {
           if (
             !Object.hasOwn(d.features[m],d.default[m]) ||
             d.dimensions[m] !== dataset.dimensions[m] ||

@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useEffect,useRef,useState } from "react";
 import { useSlice } from "./data";
-import { datasets, type Dataset, type DatasetId, workspaceHref, paper } from "./datasets";
+import { datasets, type Dataset, type DatasetId, workspaceHref, paper, useModalityName } from "./datasets";
 import { ProductDemo } from "./Demo";
 import { useText } from "./i18n";
 import {
@@ -39,7 +39,7 @@ export function Home() {
         <section className="hero">
           <div className="hero-copy">
             <div className="release">
-              <span /> {t("RESEARCH SOFTWARE", "科研软件")} <i /> v0.2
+              <span /> {t("RESEARCH SOFTWARE", "科研软件")} <i /> v0.3
             </div>
             <h1>
               {t("Explore biology", "在空间环境中")}
@@ -135,7 +135,8 @@ export function Home() {
   );
 }
 function DatasetCard({dataset}:{dataset:Dataset}) {
-  const t=useText();
+  const t=useText(), name=useModalityName(dataset);
+  const counts=(numbers:Record<string,number>)=>dataset.modalities.map(m=>numbers[m].toLocaleString("en-US")+" "+name(m)).join(" + ");
   const host=useRef<HTMLElement>(null);
   const [near,setNear]=useState(false);
   useEffect(()=>{
@@ -154,8 +155,8 @@ function DatasetCard({dataset}:{dataset:Dataset}) {
     <p className="dataset-subtitle">{t(...dataset.tissue)} · {dataset.assay}</p>
     <dl className="dataset-facts">
       <div><dt>{t("Paired positions","配对位点")}</dt><dd>{dataset.count.toLocaleString("en-US")}</dd></div>
-      <div><dt>{t("Published features","发布特征")}</dt><dd>{dataset.dimensions.RNA.toLocaleString("en-US")} RNA + {dataset.dimensions.Protein} {t("protein","蛋白质")}</dd></div>
-      <div><dt>{t("Browsable features","可浏览特征")}</dt><dd>{dataset.coverage.RNA} RNA + {dataset.coverage.Protein} {t("protein","蛋白质")}</dd></div>
+      <div><dt>{t("Published features","发布特征")}</dt><dd>{counts(dataset.dimensions)}</dd></div>
+      <div><dt>{t("Browsable features","可浏览特征")}</dt><dd>{counts(dataset.coverage)}</dd></div>
     </dl>
     <a className="btn primary" href={workspaceHref(dataset.id)}>{t("Open in workspace","在工作台中打开")} <ArrowRight size={15}/></a>
     <div className="dataset-references">
@@ -206,15 +207,15 @@ export function Methods() {
     [
       t("Graphs & integration", "图与多模态整合"),
       t(
-        "A spatial neighbor graph connects nearby spots in coordinate space. A feature graph connects spots with similar molecular profiles. Future analyses will compare these neighborhoods and study how modality weights affect a joint representation.",
-        "空间邻接图连接坐标邻近的位点。特征相似度图连接分子表达谱相近的位点。后续将比较两类邻域，并研究模态权重对联合表示的影响。",
+        "Spatial KNN connects nearby positions. Feature KNN uses balanced PCA scores. Fixed-weight fusion scales each block by the square root of its weight, after equalizing the blocks' average squared norm. Cluster colors indicate local labels. Compare reports agreement between predictions.",
+        "空间 KNN 连接坐标邻近的位点。特征 KNN 使用尺度平衡后的 PCA 分数。固定权重融合先平衡两块的平均平方范数，再乘以各自权重的平方根。聚类颜色仅表示各结果的本地标签，比较模块展示预测结果之间的一致性。",
       ),
     ],
     [
       t("Guided analysis", "引导式分析"),
       t(
-        "Version 0.2 supports interactive RNA and protein exploration in human lymph node, mouse spleen, and mouse thymus. The planned workflow proceeds through preprocessing, graph construction, clustering, multimodal fusion, then comparison and export. These computation steps await later phases.",
-        "v0.2 支持在人类淋巴结、小鼠脾脏和小鼠胸腺中交互式探索 RNA 与蛋白质表达。计划中的后续步骤依次为预处理、图构建、聚类、多模态融合、比较与导出。计算环节将在后续阶段开发。",
+        "Version 0.3 connects three paired slices to full-matrix preprocessing, PCA, KNN graphs, K-means, spectral clustering, fixed-weight fusion, UMAP, and comparison. Open Guided analysis in the workspace to follow these steps.",
+        "v0.3 使用三套配对切片的完整矩阵，支持预处理、PCA、KNN 图、K-means、谱聚类、固定权重融合、UMAP 和结果比较。可在工作台的引导式分析中按步骤操作。",
       ),
     ],
     [

@@ -3,7 +3,7 @@
 **课题**　空间多组学数据分析与可视化平台的设计与实现  
 **英文名称**　SpatialOmics Studio: An Interactive Platform for Spatial Multi-omics Analysis and Visualization  
 **仓库拟用名**　spatialomics-studio  
-**验收节点**　Phase 2A / v0.2
+**验收节点**　Phase 2B / v0.3
 
 平台面向生物信息学学生、空间组学初学者和需要快速检查配对测量的研究人员。目标是让使用者能在组织位置上追溯表达值，理解两种模态的对应关系，最终比较可复现的分析结果。
 
@@ -12,8 +12,8 @@
 |阶段|交付|状态|
 |---|---|---|
 |Phase 1 · v0.1|工程、真实数据、四页双语界面、探索画布、双视图、测试与材料|已认可，检查点 `v0.1.0`|
-|Phase 2A · v0.2|三套真实 RNA/ADT 切片、通用注册表与数据切换、首页产品演示和轻量动效|本次交付，待负责人验收|
-|Phase 2B|预处理、PCA/UMAP、空间与特征 KNN、K-means 与谱聚类、单模态及加权融合、引导式计算|待启动|
+|Phase 2A · v0.2|三套真实 RNA/ADT 切片、通用注册表与数据切换、首页产品演示和轻量动效|已验收，含 Phase 2A.1，检查点 `v0.2.0`|
+|Phase 2B · v0.3|预处理、PCA/UMAP、空间与特征 KNN、K-means 与谱聚类、单模态及加权融合、引导式计算|本次交付，待负责人验收|
 |Phase 3 · v1.0|真实对比实验、适用的内外部指标、科学图表与标签导出、配置和实验记录、发布准备|规划中|
 |Phase 4 · v1.1|模态可靠性、自适应权重、噪声鲁棒性和消融|可选，须先验收方案 B|
 
@@ -30,5 +30,5 @@
 
 ## 本次验收证据
 
-运行方式、真实截图、测试范围和数据核验结果见 [Phase 2A 阶段报告](PHASE2A_REPORT.md)。v0.1 的原始记录见 [Phase 1 阶段报告](PHASE1_REPORT.md)。Phase 2B 等待负责人验收后另行启动。
+运行方式、真实截图、测试范围和数据核验结果见 [Phase 2B 阶段报告](PHASE2B_REPORT.md)。已有验收见 [Phase 2A 阶段报告](PHASE2A_REPORT.md) 和 [Phase 2A.1 报告](PHASE2A1_REPORT.md)。Phase 3 等待负责人验收后另行启动。
 

@@ -9,7 +9,6 @@ import {
   Database,
   GitCompareArrows,
   Layers3,
-  LockKeyhole,
   MousePointer2,
   Network,
   PanelLeftClose,
@@ -23,9 +22,12 @@ import {
 import { Legend, Plot, PlotTools, origin, type DisplayScale } from "./Plot";
 import { ModSwitch, SliceStatus } from "./Shared";
 import { useSlice, type Modality, type Slice } from "./data";
-import { datasets, workspaceHref, type Dataset } from "./datasets";
+import { datasets, workspaceHref, type Dataset, useModalityName } from "./datasets";
 import { useText } from "./i18n";
 import { SlidingIndicator } from "./SlidingIndicator";
+import { AnalysisWorkspace, useWorkspaceLabels } from "./AnalysisWorkspace";
+import { NumericParameter } from "./NumericParameter";
+import type { WorkspaceMode } from "./analysisApi";
 
 function FeaturePicker({
   names,
@@ -122,13 +124,17 @@ function FeaturePicker({
   );
 }
 export function Workspace({ dataset }: { dataset: Dataset }) {
-  const t = useText();
+  const t = useText(), labels=useWorkspaceLabels();
   const {data,error,retry} = useSlice(dataset);
   const [multi, setMulti] = useState(false);
   const [left, setLeft] = useState(() => window.innerWidth > 1100);
   const [right, setRight] = useState(() => window.innerWidth > 720);
   const [size, setSize] = useState(1);
-  const layout = { multi, left, right, size, setLeft, setRight, setSize };
+  const [mode,setMode] = useState<WorkspaceMode>("explore");
+  const navigation = [
+    ["explore", Crosshair], ["graph", Network], ["clustering", BoxSelect],
+    ["compare", GitCompareArrows], ["guided", BookOpen],
+  ] as const;
   return (
     <main className="workbench">
       <div className="workbar">
@@ -139,9 +145,9 @@ export function Workspace({ dataset }: { dataset: Dataset }) {
             {datasets.map(d=><option value={d.id} key={d.id}>{t(...d.name)}</option>)}
           </select>
           <i>/</i>
-          <b>{t("Explore", "探索")}</b>
+          <b>{labels[mode]}</b>
         </div>
-        <div className="layout-switch segment">
+        {mode==="explore" && dataset.modalities.length>1 && <div className="layout-switch segment">
           <button aria-pressed={!multi} onClick={() => setMulti(false)}>
             <Scan size={14} />{t("Spatial view", "空间视图")}
           </button>
@@ -149,81 +155,51 @@ export function Workspace({ dataset }: { dataset: Dataset }) {
             <Columns2 size={14} />{t("Multi-view", "多视图")}
           </button>
           <SlidingIndicator kind="segment" selected={multi} />
-        </div>
+        </div>}
       </div>
-      {data ? <WorkspaceContent key={dataset.id} dataset={dataset} data={data} layout={layout} />
-            : <SliceStatus error={error} retry={retry}/>}
+      <div className={"workgrid " + (left ? "left-open " : "") + (right ? "right-open" : "")}>
+        <aside className="rail" id="workspace-navigation">
+          <button className="rail-toggle" aria-expanded={left} aria-controls="workspace-navigation"
+            aria-label={t("Toggle navigation", "折叠或展开导航")}
+            title={t("Toggle navigation", "折叠或展开导航")} onClick={() => setLeft(!left)}>
+            {left ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
+          </button>
+          {navigation.map(([id,Icon])=><button key={id} type="button"
+            className={"rail-item "+(mode===id?"active ":"")+(id==="guided"?"rail-guide":"")}
+            aria-current={mode===id?"page":undefined} aria-label={labels[id]} title={labels[id]}
+            onClick={()=>setMode(id)}><Icon size={17}/><span>{labels[id]}</span></button>)}
+        </aside>
+        {data ? <>
+          {mode==="explore" && <ExploreContent key={dataset.id} dataset={dataset} data={data}
+            multi={multi&&dataset.modalities.length>1} right={right} setRight={setRight} size={size} setSize={setSize}/>}
+          <AnalysisWorkspace key={"analysis-"+dataset.id} mode={mode} dataset={dataset}
+            data={data} right={right} setRight={setRight} size={size} setSize={setSize}/>
+        </> : <div className="canvas-column"><SliceStatus error={error} retry={retry}/></div>}
+      </div>
     </main>
   );
 }
 
-function WorkspaceContent({ dataset, data, layout }: {
-  dataset:Dataset; data:Slice;
-  layout: {multi:boolean;left:boolean;right:boolean;size:number;
-    setLeft:(open:boolean)=>void;setRight:(open:boolean)=>void;setSize:(size:number)=>void};
+function ExploreContent({dataset,data,multi,right,setRight,size,setSize}: {
+  dataset:Dataset; data:Slice; multi:boolean; right:boolean; size:number;
+  setRight:(open:boolean)=>void; setSize:(value:number)=>void;
 }) {
-  const t = useText();
-  const {multi,left,right,size,setLeft,setRight,setSize}=layout;
-  const [mod,setMod]=useState<Modality>("RNA");
+  const t=useText();
+  const [mod,setMod]=useState<Modality>(dataset.modalities[0]);
+  const [secondary,setSecondary]=useState<Modality>(dataset.modalities[1] ?? dataset.modalities[0]);
   const [features,setFeatures]=useState(data.default);
   const [view,setView]=useState(origin);
+  const [opacity,setOpacity]=useState(100);
   const [selected,setSelected]=useState<number|null>(null);
-  const [scales,setScales]=useState<Record<Modality, DisplayScale>>(dataset.scales);
-  const visible: Modality[] = multi ? ["RNA", "Protein"] : [mod];
+  const [scales,setScales]=useState<Record<Modality, DisplayScale>>(
+    Object.fromEntries(dataset.modalities.map(m=>[m,dataset.description[m].scale])),
+  );
+  const counterpart = secondary===mod ? dataset.modalities.find(m=>m!==mod)! : secondary;
+  const visible = !multi ? [mod] : dataset.modalities.length===2 ? dataset.modalities : [mod,counterpart];
   const current = features[mod], spot = selected === null ? null : data.spots[selected];
-  const modalityName = (m: Modality) => m === "RNA" ? "RNA" : t("Protein","蛋白质");
+  const modalityName = useModalityName(dataset);
   return (
-      <div
-        className={
-          "workgrid " + (left ? "left-open " : "") + (right ? "right-open" : "")
-        }
-      >
-        <aside className="rail" id="workspace-navigation">
-          <button
-            className="rail-toggle"
-            aria-expanded={left}
-            aria-controls="workspace-navigation"
-            aria-label={t("Toggle navigation", "折叠或展开导航")}
-            title={t("Toggle navigation", "折叠或展开导航")}
-            onClick={() => setLeft(!left)}
-          >
-            {left ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
-          </button>
-          <div className="rail-item active" title={t("Explore", "探索")}>
-            <Crosshair size={17} />
-            <span>{t("Explore", "探索")}</span>
-          </div>
-          {[
-            [Network, t("Graph lab", "图分析")],
-            [BoxSelect, t("Clustering", "聚类")],
-            [GitCompareArrows, t("Compare", "结果比较")],
-          ].map(([Icon, label]) => {
-            const I = Icon as typeof Network;
-            return (
-              <div
-                className="rail-item planned"
-                title={String(label) + " · " + t("Planned", "规划中")}
-                key={String(label)}
-              >
-                <I size={17} />
-                <span>{String(label)}</span>
-                <LockKeyhole size={11} />
-              </div>
-            );
-          })}
-            <small className="rail-note" aria-hidden={!left}>
-              {t("Locked modules are planned.", "带锁模块尚在规划中。")}
-            </small>
-          <a
-            className="rail-item rail-guide"
-            href="#/methods"
-            aria-label={t("Guided analysis", "引导式分析")}
-            title={t("Guided analysis", "引导式分析")}
-          >
-            <BookOpen size={16} />
-            <span>{t("Guided analysis", "引导式分析")}</span>
-          </a>
-        </aside>
+      <>
         <div className="canvas-column">
           <div className="canvas-title">
             <div>
@@ -270,6 +246,7 @@ function WorkspaceContent({ dataset, data, layout }: {
                   selected={selected}
                   onSelect={setSelected}
                   size={size}
+                  opacity={opacity/100}
                   view={view}
                   onView={setView}
                 />
@@ -305,7 +282,13 @@ function WorkspaceContent({ dataset, data, layout }: {
                 {t("EXPRESSION LAYER", "表达图层")}
               </div>
               <label>{t("Active modality", "当前模态")}</label>
-              <ModSwitch mod={mod} change={setMod} />
+              <ModSwitch dataset={dataset} mod={mod} change={setMod} />
+              {multi&&dataset.modalities.length>2&&<label className="analysis-field">
+                <span>{t("Compare modality","对照模态")}</span>
+                <select className="select-feature" value={counterpart} onChange={e=>setSecondary(e.target.value)}>
+                  {dataset.modalities.filter(m=>m!==mod).map(m=><option key={m} value={m}>{modalityName(m)}</option>)}
+                </select>
+              </label>}
               <label>{t("Feature", "特征")}</label>
               <FeaturePicker
                 key={mod}
@@ -320,19 +303,10 @@ function WorkspaceContent({ dataset, data, layout }: {
             </section>
             <section>
               <div className="kicker">{t("DISPLAY", "显示")}</div>
-              <label htmlFor="point-size">
-                {t("Point size", "点大小")}
-                <output>{size.toFixed(1)}×</output>
-              </label>
-              <input
-                id="point-size"
-                type="range"
-                min=".5"
-                max="1.8"
-                step=".1"
-                value={size}
-                onChange={(e) => setSize(+e.target.value)}
-              />
+              <NumericParameter label={t("Point size","点大小")} sliderId="point-size"
+                min={.5} max={1.8} step={.1} unit="×" value={size} onChange={setSize}/>
+              <NumericParameter label={t("Point opacity","散点透明度")}
+                min={20} max={100} step={5} unit="%" value={opacity} onChange={setOpacity}/>
               <div className="property">
                 <span>{t("Color scale", "色阶")}</span>
                 <b>Viridis</b>
@@ -399,6 +373,6 @@ function WorkspaceContent({ dataset, data, layout }: {
             </div>
           </aside>
         </div>
-      </div>
+      </>
   );
 }

@@ -86,3 +86,9 @@ Long（2023）的 SpatialGlue v3 发布包声明 CC BY 4.0。选取 SPOTS 的 Sp
 
 前端在 `src/datasets.ts` 注册双语名称、技术、来源、许可、预处理与标签状态等，`src/dataset-facts.json` 是准备脚本生成的位点数、维度、覆盖范围和空间边界。浏览 JSON 保持 schema 1；工作台通过 `#/workspace/<id>` 按需读取并验证元数据一致性。供后续科学计算使用的完整特征维度来自 H5AD。
 
+## Phase 2B 完整矩阵分析
+
+后端读取发布方的完整 H5AD `X`，验证摘要、维度、稀疏结构、有限值、位点标识与跨模态坐标后，借助现有浏览文件复核同序 ID 与坐标。三套切片保留全部配对位点。源 `raw`、`layers`、`obs`、`var`、`uns` 审计记录在准备接口和阶段基准数据中。
+
+人类淋巴结 RNA 和两套鼠源数据采用对应发布方的运行入口或教程作为预处理依据。HLN ADT 的源文件缺少上游校正的完整记录，本阶段沿用其发布值并按特征标准化。HLN 标签缺少可验证的 ID 映射，所选鼠源 H5AD 的 obs 未提供可靠参考标注。[方法与引用](ALGORITHMS.md) · [数据审计与基准 JSON](experiments/phase2b-benchmarks.json) · [Phase 2B 验收](PHASE2B_REPORT.md)
+

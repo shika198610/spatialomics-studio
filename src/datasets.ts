@@ -1,40 +1,52 @@
 import facts from "./dataset-facts.json";
-import type { Modality } from "./data";
+import manifest from "./dataset-registry.json";
+import { useText } from "./i18n";
 
-export const paper = "https://doi.org/10.1038/s41592-024-02316-4";
-export const license = "https://creativecommons.org/licenses/by/4.0/";
-const glue = { source: "https://zenodo.org/records/10362607", credit: "Long · SpatialGlue / Zenodo" };
+type Translation = [string, string];
+type DisplayMode = "log" | "linear";
+type ModalityType = { name: Translation; display_scale: DisplayMode };
+type ModalityConfig = { id: string; type: string; name?: Translation; display_scale?: DisplayMode };
+type DatasetConfig = {
+  name: Translation; tissue: Translation; assay: string; credit: string; release_doi: string;
+  license: string; paper: string; reference: Translation; browse_file: string; modalities: ModalityConfig[];
+};
+type DatasetFacts = {
+  count: number; dimensions: Record<string,number>; coverage: Record<string,number>; bounds: number[][];
+};
 
-const metadata = {
-  hln: {
-    name: ["Human Lymph Node", "人类淋巴结"], tissue: ["Human · lymph node", "人 · 淋巴结"],
-    assay: "Visium CytAssist", source: "https://zenodo.org/records/14591305",
-    credit: "Huang · PRAGA / Zenodo", reference: ["Unmapped label file", "有标签文件，映射未验证"],
-  },
-  spleen: {
-    ...glue, name: ["Mouse Spleen", "小鼠脾脏"], tissue: ["Mouse · spleen", "小鼠 · 脾脏"],
-    assay: "SPOTS", reference: ["Unavailable in selected files", "所选文件未提供"],
-  },
-  thymus: {
-    ...glue, name: ["Mouse Thymus", "小鼠胸腺"], tissue: ["Mouse · thymus", "小鼠 · 胸腺"],
-    assay: "Stereo-CITE-seq", reference: ["Unavailable in selected files", "所选文件未提供"],
-  },
-} satisfies Record<string, {
-  name: [string,string]; tissue: [string,string]; assay: string; source: string;
-  credit: string; reference: [string,string];
-}>;
+export function makeRegistry(config: Record<string,DatasetConfig>, traits: Record<string,ModalityType>,
+  facts: Record<string,DatasetFacts>) {
+  return Object.entries(config).map(([id, entry]) => {
+    const description = Object.fromEntries(entry.modalities.map(m => [m.id, {
+      name: m.name ?? traits[m.type]?.name ?? [m.id, m.id] as Translation,
+      scale: m.display_scale ?? traits[m.type]?.display_scale ?? "linear",
+    }]));
+    return {
+      ...entry, ...facts[id], id, file: entry.browse_file, source: "https://doi.org/" + entry.release_doi,
+      modalities: entry.modalities.map(m => m.id), description,
+    };
+  });
+}
 
-export type DatasetId = keyof typeof metadata;
-export const defaultDataset: DatasetId = "hln";
-export const isDatasetId = (s: string): s is DatasetId => Object.hasOwn(metadata,s);
+export type DatasetId = string;
+export const defaultDataset = manifest.default_dataset;
+export const isDatasetId = (id: string) => Object.hasOwn(manifest.datasets, id);
 export const workspaceHref = (id: DatasetId) => "#/workspace/" + id;
-export const datasets = (Object.keys(metadata) as DatasetId[]).map(id => ({
-  id, ...metadata[id], ...facts[id], file: "data/" + id + ".json",
-  modalities: ["RNA","Protein"] as Modality[],
-  scales: { RNA: "log", Protein: "linear" } as const,
-  license, paper,
-  processing: ["Published matrix · upstream processing unverified", "发布矩阵 · 上游处理未经核实"] as const,
-}));
+export const datasets = makeRegistry(
+  manifest.datasets as unknown as Record<string,DatasetConfig>,
+  manifest.modality_types as unknown as Record<string,ModalityType>, facts,
+);
 export type Dataset = (typeof datasets)[number];
 export const getDataset = (id: DatasetId) => datasets.find(d => d.id === id)!;
+export const paper = datasets[0].paper;
+
+export function useModalityName(dataset: Dataset) {
+  const t = useText();
+  return (id: string) => {
+    if (id === "Spatial") return t("Spatial","空间");
+    if (id === "Fusion") return t("Fusion","融合");
+    const description = dataset.description[id];
+    return description ? t(...description.name) : id;
+  };
+}
 

@@ -1,15 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Maximize, Minus, Plus } from "lucide-react";
+import { createPlotMotion, type GraphLayer } from "./plotMotion";
 import type { Modality, Slice } from "./data";
 import { useText } from "./i18n";
 
 export type View = { x: number; y: number; k: number };
 export const origin: View = { x: 0, y: 0, k: 1 };
 export type DisplayScale = "linear" | "log";
-export const defaultScales: Record<Modality, DisplayScale> = {
-  RNA: "log",
-  Protein: "linear",
-};
 const displayValue = (x: number, mode: DisplayScale) =>
   mode === "log" ? Math.log1p(x) : x;
 const anchors = [
@@ -102,6 +99,11 @@ export function PlotTools({
     </div>
   );
 }
+export type PlotLayer =
+  | GraphLayer
+  | { kind: "clusters"; labels: number[]; colors: readonly string[]; highlighted: number | null;
+      coordinates?: [number, number][] };
+
 export function Plot({
   data,
   mod,
@@ -110,9 +112,12 @@ export function Plot({
   onView,
   selected = null,
   onSelect,
+  onClear,
   size = 1,
+  opacity = 1,
   dark = false,
-  mode = defaultScales[mod],
+  mode = "linear",
+  layer,
 }: {
   data: Slice;
   mod: Modality;
@@ -121,12 +126,23 @@ export function Plot({
   onView: (v: View) => void;
   selected?: number | null;
   onSelect?: (i: number) => void;
+  onClear?: () => void;
   size?: number;
+  opacity?: number;
   dark?: boolean;
   mode?: DisplayScale;
+  layer?: PlotLayer;
 }) {
   const ref = useRef<HTMLCanvasElement>(null),
     host = useRef<HTMLDivElement>(null);
+  const [motion] = useState(createPlotMotion);
+  const [reduced, setReduced] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useEffect(() => {
+    const preference=window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update=()=>setReduced(preference.matches);
+    preference.addEventListener("change",update);
+    return ()=>preference.removeEventListener("change",update);
+  },[]);
   const t = useText(),
     [box, setBox] = useState([1, 1]),
     [hover, setHover] = useState<{ i: number; x: number; y: number; open: boolean } | null>(
@@ -136,16 +152,21 @@ export function Plot({
     null,
   );
   const values = data.features[mod][feature];
+  const coordinates = layer?.kind === "clusters" ? layer.coordinates : undefined;
+  const spots = useMemo(() => coordinates
+    ? data.spots.map(([id], i): [string, number, number] => [id, coordinates[i][0], -coordinates[i][1]])
+    : data.spots, [data, coordinates]);
   const geometry = useMemo(() => {
-    const xs = data.spots.map((p) => p[1]),
-      ys = data.spots.map((p) => p[2]);
+    const xs = spots.map((p) => p[1]),
+      ys = spots.map((p) => p[2]);
     const x0 = Math.min(...xs),
       x1 = Math.max(...xs),
       y0 = Math.min(...ys),
       y1 = Math.max(...ys);
+    const spacing = coordinates ? Math.max(x1-x0, y1-y0, 0.01) / Math.sqrt(spots.length) * 0.6 : data.spacing;
     const cells = new Map<string, number[]>(),
-      step = data.spacing * 2;
-    data.spots.forEach((p, i) => {
+      step = spacing * 2;
+    spots.forEach((p, i) => {
       const key = Math.floor(p[1] / step) + "," + Math.floor(p[2] / step);
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key)!.push(i);
@@ -153,12 +174,13 @@ export function Plot({
     return {
       cx: (x0 + x1) / 2,
       cy: (y0 + y1) / 2,
-      w: x1 - x0 + data.spacing,
-      h: y1 - y0 + data.spacing,
+      w: x1 - x0 + spacing,
+      h: y1 - y0 + spacing,
+      spacing,
       cells,
       step,
     };
-  }, [data]);
+  }, [data.spacing, coordinates, spots]);
   const paint = useMemo(() => {
     const transformed = values.map((v) => displayValue(v, mode)),
       lo = Math.min(...transformed),
@@ -170,7 +192,8 @@ export function Plot({
   useLayoutEffect(() => {
     const el = host.current!;
     const ro = new ResizeObserver(() =>
-      setBox([el.clientWidth, el.clientHeight]),
+      setBox(box => box[0] === el.clientWidth && box[1] === el.clientHeight
+        ? box : [el.clientWidth, el.clientHeight]),
     );
     ro.observe(el);
     return () => ro.disconnect();
@@ -179,40 +202,94 @@ export function Plot({
     scale = Math.min((w * 0.85) / geometry.w, (h * 0.88) / geometry.h) * view.k;
   const cx = geometry.cx + view.x,
     cy = geometry.cy + view.y;
-  const radius = Math.max(0.65, data.spacing * 0.43 * scale * size);
+  const radius = layer?.kind === "clusters" ? 2.1 * size
+    : Math.max(0.65, geometry.spacing * 0.43 * scale * size);
+  const graphHover=layer?.kind==="graph" && hover?.open ? hover.i : null;
+  const clusterLabels=layer?.kind==="clusters"?layer.labels:undefined;
+  const previousLabels=useRef(clusterLabels);
+  useLayoutEffect(()=>{
+    const previous=previousLabels.current;
+    previousLabels.current=clusterLabels;
+    if (reduced||!previous||!clusterLabels||previous===clusterLabels) return;
+    const enter=ref.current?.animate([{opacity:.62},{opacity:1}],
+      {duration:180,easing:"cubic-bezier(0.22, 1, 0.36, 1)"});
+    return ()=>enter?.cancel();
+  },[clusterLabels,reduced]);
   useLayoutEffect(() => {
     const c = ref.current!,
       dpr = window.devicePixelRatio || 1;
-    c.width = Math.round(w * dpr);
-    c.height = Math.round(h * dpr);
+    if (c.width !== Math.round(w * dpr)) c.width = Math.round(w * dpr);
+    if (c.height !== Math.round(h * dpr)) c.height = Math.round(h * dpr);
     const ctx = c.getContext("2d")!;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    data.spots.forEach((p, i) => {
-      const x = (p[1] - cx) * scale + w / 2,
-        y = (p[2] - cy) * scale + h / 2;
-      if (x < -radius || x > w + radius || y < -radius || y > h + radius)
-        return;
-      ctx.fillStyle = paint[i];
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    if (selected !== null) {
-      const p = data.spots[selected],
-        x = (p[1] - cx) * scale + w / 2,
-        y = (p[2] - cy) * scale + h / 2;
-      for (const [color, width] of [
-        ["#fff", 4],
-        ["#2563eb", 2],
-      ] as const) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width;
+    const graph=layer?.kind==="graph"?layer:undefined;
+    motion.setTargets(graph,graphHover,layer?.kind==="clusters"?layer.colors:undefined,performance.now(),reduced);
+    const px=(point: number)=> (spots[point][1]-cx)*scale+w/2;
+    const py=(point: number)=> (spots[point][2]-cy)*scale+h/2;
+    let raf=0;
+    function draw(time:number) {
+      const frame=motion.frame(time);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0,0,w,h);
+      if (graph) {
+        const paths=new Map<string,{path:Path2D;color:string;opacity:number}>();
+        for (const line of frame.lines) {
+          const opacity=Math.round(line.alpha*100)/100;
+          const key=`${line.color}:${opacity}`;
+          let group=paths.get(key);
+          if (!group) { group={path:new Path2D(),color:line.color,opacity}; paths.set(key,group); }
+          const x=px(line.from), y=py(line.from);
+          group.path.moveTo(x,y);
+          group.path.lineTo(x+(px(line.to)-x)*line.length,y+(py(line.to)-y)*line.length);
+        }
+        ctx.lineWidth=graph.edgeWidth??(graph.neighbors?1.5:.85);
+        for (const group of paths.values()) {
+          ctx.globalAlpha=group.opacity*(graph.edgeOpacity??(graph.neighbors?1:.27));
+          ctx.strokeStyle=group.color;
+          ctx.stroke(group.path);
+        }
+      }
+      ctx.globalAlpha = layer?.kind === "clusters" ? opacity*.94 : opacity;
+      spots.forEach((_, i) => {
+        const x=px(i), y=py(i);
+        if (x < -radius || x > w + radius || y < -radius || y > h + radius) return;
+        if (graph) {
+          const point=frame.point(i);
+          ctx.globalAlpha=opacity*(selected===i?1:point.alpha);
+          ctx.fillStyle=point.color;
+        } else if (layer?.kind === "clusters") {
+          const label = layer.labels[i];
+          ctx.fillStyle = layer.highlighted === null || layer.highlighted === label
+            ? frame.clusterColors?.[label] ?? layer.colors[label] : "#dce1e6";
+        } else {
+          ctx.fillStyle = paint[i];
+        }
         ctx.beginPath();
-        ctx.arc(x, y, radius + 3, 0, Math.PI * 2);
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      if (graph) for (const [id,amount] of frame.hoveredNodes) {
+        ctx.globalAlpha=.8*amount;
+        ctx.lineWidth=1.35;
+        ctx.strokeStyle="#2563eb";
+        ctx.beginPath();
+        ctx.arc(px(id),py(id),radius+2+amount,0,Math.PI*2);
         ctx.stroke();
       }
+      ctx.globalAlpha = 1;
+      if (selected !== null) {
+        for (const [color, width] of [["#fff",4],["#2563eb",2]] as const) {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = width;
+          ctx.beginPath();
+          ctx.arc(px(selected), py(selected), radius + 3, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      if (frame.moving) raf=requestAnimationFrame(draw);
     }
-  }, [data, paint, selected, w, h, cx, cy, radius, scale]);
+    draw(performance.now());
+    return ()=>cancelAnimationFrame(raf);
+  }, [spots, paint, layer, selected, w, h, cx, cy, radius, scale, opacity, graphHover, motion, reduced]);
   useEffect(() => {
     const el = ref.current!;
     function wheel(e: WheelEvent) {
@@ -246,7 +323,7 @@ export function Plot({
     for (let a = -reach; a <= reach; a++)
       for (let b = -reach; b <= reach; b++) {
         for (const i of geometry.cells.get(gx + a + "," + (gy + b)) || []) {
-          const p = data.spots[i],
+          const p = spots[i],
             d = Math.hypot(px - p[1], py - p[2]);
           if (d <= dist) {
             nearest = i;
@@ -268,9 +345,15 @@ export function Plot({
       <canvas
         ref={ref}
         data-feature={feature}
+        data-layer={layer?.kind ?? "expression"}
+        data-edges={layer?.kind === "graph" ? layer.edges.length : undefined}
+        data-selected={selected === null ? undefined : data.spots[selected][0]}
         data-zoom={view.k}
         data-pan={view.x + "," + view.y}
-        aria-label={t("Spatial expression of ", "空间表达 ") + feature}
+        aria-label={layer?.kind === "graph" ? t("Spatial graph", "空间图")
+          : layer?.kind === "clusters"
+            ? (coordinates ? t("UMAP clusters", "UMAP 聚类") : t("Spatial clusters", "空间聚类"))
+            : t("Spatial expression of ", "空间表达 ") + feature}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -299,6 +382,7 @@ export function Plot({
             const b = e.currentTarget.getBoundingClientRect(),
               i = hit(e.clientX - b.left, e.clientY - b.top);
             if (i >= 0) onSelect?.(i);
+            else onClear?.();
           }
           drag.current = null;
         }}
@@ -308,9 +392,9 @@ export function Plot({
         }}
         onPointerLeave={dismissHover}
       />
-      <div className="axis" aria-hidden="true">
+      {!coordinates && <div className="axis" aria-hidden="true">
         <i />x<span>y</span>
-      </div>
+      </div>}
         <div
           className="tooltip floating-surface"
           role="status"
@@ -323,7 +407,9 @@ export function Plot({
         >
           {hover && <><b>{data.spots[hover.i][0]}</b>
           <span>
-            {feature} · X = {values[hover.i]}
+            {layer?.kind === "clusters" ? t("Cluster ", "簇 ") + (layer.labels[hover.i] + 1)
+              : layer?.kind === "graph" ? data.spots[hover.i].slice(1).join(", ")
+                : feature + " · X = " + values[hover.i]}
           </span></>}
         </div>
     </div>

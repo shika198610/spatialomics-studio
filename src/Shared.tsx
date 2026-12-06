@@ -12,7 +12,7 @@ import { useState } from "react";
 import { useText } from "./i18n";
 import { Legend, Plot, PlotTools, origin } from "./Plot";
 import type { Slice, Modality } from "./data";
-import {datasets,type Dataset} from "./datasets";
+import {datasets,type Dataset,useModalityName} from "./datasets";
 import { SlidingIndicator } from "./SlidingIndicator";
 export function Brand() {
   return (
@@ -25,18 +25,27 @@ export function Brand() {
   );
 }
 export function ModSwitch({
+  dataset,
   mod,
   change,
 }: {
+  dataset: Dataset;
   mod: Modality;
   change: (m: Modality) => void;
 }) {
-  const t = useText();
+  const t = useText(), name = useModalityName(dataset);
+  if (dataset.modalities.length === 1) return <span className="single-modality">{name(mod)}</span>;
+  if (dataset.modalities.length > 3) {
+    return <select className="modality-select" aria-label={t("Active modality","当前模态")}
+      value={mod} onChange={event=>change(event.target.value)}>
+      {dataset.modalities.map(m=><option key={m} value={m}>{name(m)}</option>)}
+    </select>;
+  }
   return (
     <div className="segment">
-      {(["RNA", "Protein"] as const).map((m) => (
+      {dataset.modalities.map((m) => (
         <button key={m} aria-pressed={m === mod} onClick={() => change(m)}>
-          {m === "RNA" ? "RNA" : t("Protein", "蛋白质")}
+          {name(m)}
         </button>
       ))}
       <SlidingIndicator kind="segment" selected={mod} />
@@ -45,7 +54,7 @@ export function ModSwitch({
 }
 export function Preview({ data, dataset }: { data: Slice; dataset: Dataset }) {
   const t = useText(),
-    [mod, setMod] = useState<Modality>("RNA"),
+    [mod, setMod] = useState<Modality>(dataset.modalities[0]),
     [view, setView] = useState(origin);
   const feature = data.default[mod];
   return (
@@ -55,7 +64,7 @@ export function Preview({ data, dataset }: { data: Slice; dataset: Dataset }) {
           <Crosshair size={16} />
           {t("Spatial preview", "空间预览")}
         </span>
-        <ModSwitch mod={mod} change={setMod} />
+        <ModSwitch dataset={dataset} mod={mod} change={setMod} />
       </div>
       <div className="instrument-stage">
         <div className="stage-caption">
@@ -69,7 +78,7 @@ export function Preview({ data, dataset }: { data: Slice; dataset: Dataset }) {
             feature={feature}
             view={view}
             onView={setView}
-            mode={dataset.scales[mod]}
+            mode={dataset.description[mod].scale}
             dark
           />
         </div>
@@ -83,7 +92,7 @@ export function Preview({ data, dataset }: { data: Slice; dataset: Dataset }) {
           {t(...dataset.name)}
         </span>
         <Legend
-          mode={dataset.scales[mod]}
+          mode={dataset.description[mod].scale}
           values={data.features[mod][feature]}
         />
       </div>
@@ -98,8 +107,8 @@ export function Stats() {
     [Fingerprint, new Set(datasets.map(d=>d.assay)).size, t("Assay technologies", "检测技术")],
     [
       Layers3,
-      datasets[0].modalities.length,
-      t("Paired modalities", "配对模态"),
+      new Set(datasets.flatMap(d=>d.modalities)).size,
+      t("Registered modalities", "已注册模态"),
     ],
   ] as const;
   return (
@@ -129,7 +138,7 @@ export function Foot() {
   return (
     <footer>
       <span>
-        SpatialOmics Studio <i>/</i> v0.2
+        SpatialOmics Studio <i>/</i> v0.3
       </span>
       <a href="#/methods">
         {t("Methods & references", "方法与参考文献")} <ArrowUpRight size={13} />
@@ -138,7 +147,7 @@ export function Foot() {
   );
 }
 export function CatalogRow({ dataset }: { dataset: Dataset }) {
-  const t = useText();
+  const t = useText(), name = useModalityName(dataset);
   return (
     <a className="catalog-row" href={"#/datasets/" + dataset.id}>
       <div className="catalog-icon">
@@ -150,7 +159,7 @@ export function CatalogRow({ dataset }: { dataset: Dataset }) {
           {t(...dataset.tissue)} <b>·</b> {dataset.assay}
         </p>
       </div>
-      <span className="catalog-meta">RNA + {t("Protein", "蛋白质")}</span>
+      <span className="catalog-meta">{dataset.modalities.map(name).join(" + ")}</span>
       <span className="catalog-meta">
         {dataset.count.toLocaleString("en-US")} {t("spots", "个位点")}
       </span>

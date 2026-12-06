@@ -2,7 +2,8 @@ import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, mkdirSync } from "node:fs";
 
-const url = process.env.STUDIO_URL || "http://127.0.0.1:5173";
+const [, , cliUrl, cliScreenshots] = process.argv;
+const url = cliUrl || process.env.STUDIO_URL || "http://127.0.0.1:5173";
 const dataset = JSON.parse(readFileSync("public/data/hln.json", "utf8"));
 const executablePath =
   process.env.BROWSER_PATH ||
@@ -32,7 +33,7 @@ const nav = (n) =>
     .getByRole("link", { name: n, exact: true })
     .click();
 const canvas = page.locator("canvas").first();
-const shots = process.env.STUDIO_SCREENSHOTS || "docs/screenshots/phase2a";
+const shots = cliScreenshots || process.env.STUDIO_SCREENSHOTS || "docs/screenshots/phase2a";
 mkdirSync(shots, { recursive: true });
 async function shot(name, fullPage = false) {
   await page.mouse.move(1, 1);
@@ -65,7 +66,7 @@ try {
   await shot("01-home-en");
   await shot("02-home-full", true);
   await nav("Datasets");
-  await page.locator(".dataset-card canvas").last().waitFor();
+  await page.locator(".dataset-card canvas").nth(2).waitFor();
   assert.equal(await page.locator(".dataset-card canvas").count(),3);
   for (const id of ["hln","spleen","thymus"]) {
     const link=page.locator("#dataset-"+id).getByRole("link",{name:"Open in workspace"});
@@ -122,7 +123,7 @@ try {
   assert.equal(await canvas.getAttribute("data-zoom"), "1");
   await page.locator("#point-size").focus();
   await page.keyboard.press("ArrowRight");
-  assert.equal(await page.locator("output").innerText(), "1.1×");
+  assert.equal(await page.getByRole("spinbutton",{name:"Point size"}).inputValue(), "1.1");
   await shot("10-hln-rna");
   await btn("Protein").click();
   await pick("CD163");
@@ -154,7 +155,7 @@ try {
   await btn("切换到中文").click();
   assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
   assert.ok((await details.innerText()).includes(barcode));
-  assert.equal(await page.locator("output").innerText(), "1.1×");
+  assert.equal(await page.getByRole("spinbutton",{name:"点大小"}).inputValue(), "1.1");
   assert.deepEqual(
     await page
       .locator("canvas")
@@ -172,7 +173,7 @@ try {
     assert.equal(await page.locator("canvas").count(),2);
     assert.equal(await canvas.getAttribute("data-zoom"),"1");
     assert.equal(await details.locator("strong").count(),0);
-    assert.equal(await page.locator("output").innerText(),"1.1×");
+    assert.equal(await page.locator("#point-size").inputValue(),"1.1");
     await shot(id==="spleen" ? "07-spleen-dual" : "08-thymus-dual");
     await btn("Spatial view").click();
     await shot(id==="spleen" ? "05-spleen" : "06-thymus");
