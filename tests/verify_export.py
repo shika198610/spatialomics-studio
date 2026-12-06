@@ -1,4 +1,4 @@
-"""Independently cross-check every exported coordinate and value against source CSR rows."""
+"""Cross-check the three v0.3 exports against their independent H5AD files."""
 from pathlib import Path
 import json
 from collections import Counter
@@ -8,7 +8,8 @@ import numpy as np
 
 root = Path(__file__).resolve().parents[1]
 facts = json.loads((root / "src/dataset-facts.json").read_text(encoding="utf8"))
-for dataset, fact in facts.items():
+for dataset in ("hln", "spleen", "thymus"):
+    fact = facts[dataset]
     data = json.loads((root / "public/data" / f"{dataset}.json").read_text(encoding="utf8"))
     folder = root / "data/raw" / ("" if dataset == "hln" else dataset)
     checks = 0

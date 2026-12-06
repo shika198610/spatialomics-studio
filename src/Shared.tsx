@@ -11,8 +11,9 @@ import {
 import { useState } from "react";
 import { useText } from "./i18n";
 import { Legend, Plot, PlotTools, origin } from "./Plot";
-import type { Slice, Modality } from "./data";
-import {datasets,type Dataset,useModalityName} from "./datasets";
+import type { Slice, Modality, SliceLoad } from "./data";
+import {TaskFeedback,useElapsed} from "./TaskFeedback";
+import {type Dataset,releaseVersion,useDatasets,useModalityName} from "./datasets";
 import { SlidingIndicator } from "./SlidingIndicator";
 export function Brand() {
   return (
@@ -101,8 +102,9 @@ export function Preview({ data, dataset }: { data: Slice; dataset: Dataset }) {
 }
 export function Stats() {
   const t = useText();
+  const datasets=useDatasets();
   const items = [
-    [Scan, datasets.reduce((n,d)=>n+d.count,0), t("Paired spatial spots", "配对空间位点")],
+    [Scan, datasets.filter(d=>d.modalities.length>1).reduce((n,d)=>n+d.count,0), t("Paired spatial spots", "配对空间位点")],
     [Dna, datasets.length, t("Measured tissue sections", "实测组织切片")],
     [Fingerprint, new Set(datasets.map(d=>d.assay)).size, t("Assay technologies", "检测技术")],
     [
@@ -138,7 +140,7 @@ export function Foot() {
   return (
     <footer>
       <span>
-        SpatialOmics Studio <i>/</i> v0.3
+        SpatialOmics Studio <i>/</i> {releaseVersion}
       </span>
       <a href="#/methods">
         {t("Methods & references", "方法与参考文献")} <ArrowUpRight size={13} />
@@ -168,10 +170,17 @@ export function CatalogRow({ dataset }: { dataset: Dataset }) {
   );
 }
 
-export function SliceStatus({error,retry}:{error:boolean;retry:()=>void}) {
+export function SliceStatus({error,retry,dataset,loading}:{error:boolean;retry:()=>void;dataset:Dataset;loading?:SliceLoad}) {
   const t=useText();
-  return <div className="message slice-status" role="status">{error ? <>
+  const elapsed=useElapsed(error?null:loading?.started??null);
+  return <div className="slice-status"><div className="slice-progress">
+    <div className="kicker"><Database size={15}/>{t("TISSUE SECTION","组织切片")}</div>
+    <h1>{t(...dataset.name)}</h1>
+    {error ? <div role="status">
     <p>{t("Could not read the slice. Check the data file and retry.","无法读取切片，请检查数据文件并重试。")}</p>
     <button className="btn secondary" onClick={retry}>{t("Retry","重试")}</button>
-  </> : t("Loading tissue section…","正在读取切片…")}</div>;
+    </div> : <TaskFeedback label={loading?.phase==="validate"?t("Checking slice data","正在核对切片数据"):t("Loading tissue section…","正在读取切片…")}
+      elapsed={elapsed} value={loading?.phase==="download"&&loading.total?[loading.bytes,loading.total]:undefined}
+      detail={loading?.bytes?`${(loading.bytes/1048576).toFixed(2)} MiB${loading.total?" / "+(loading.total/1048576).toFixed(2)+" MiB":""}`:undefined}/>}
+  </div></div>;
 }

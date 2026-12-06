@@ -1,25 +1,31 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Globe2 } from "lucide-react";
-import { defaultDataset, getDataset, isDatasetId } from "./datasets";
+import { Catalog, defaultDataset, useLocalCatalog } from "./datasets";
 import { Locale, zhSaved } from "./i18n";
 import { Brand } from "./Shared";
 import { Home, Datasets, Methods } from "./Pages";
 import { Workspace } from "./Workspace";
 import { SlidingIndicator } from "./SlidingIndicator";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/noto-sans-sc";
 import "./style.css";
 
 function readRoute() {
   const [path, id, extra] = location.hash.replace(/^#\/?/, "").split("/");
-  if (extra !== undefined || (id !== undefined && (!["workspace","datasets"].includes(path) || !isDatasetId(id)))) {
+  if (extra !== undefined || (id !== undefined && (!["workspace","datasets"].includes(path) || !/^[a-z0-9-]{1,32}$/.test(id)))) {
     return { page: "404", dataset: undefined };
   }
-  return { page: path || "home", dataset: id && isDatasetId(id) ? id : undefined };
+  return { page: path || "home", dataset: id };
 }
 function App() {
   const [zh, setZh] = useState(zhSaved),
     [route, setRoute] = useState(readRoute);
-  const {page, dataset} = route;
+  const {entries,ready,refresh} = useLocalCatalog();
+  const {dataset} = route;
+  const current = entries.find(item=>item.id===(dataset??defaultDataset));
+  const loading = !!dataset?.startsWith("local-")&&!current&&!ready;
+  const page = dataset&&!current&&!loading ? "404" : route.page;
   useEffect(() => {
     const go = () => {
       const next = readRoute();
@@ -46,6 +52,7 @@ function App() {
   }, [page, zh]);
   return (
     <Locale.Provider value={zh}>
+      <Catalog.Provider value={{entries,refresh}}>
       <header className="site-header">
         <div className="header-in">
           <Brand />
@@ -72,7 +79,8 @@ function App() {
         </div>
       </header>
       <div className="route-content" key={page}>
-        {page === "methods" ? (
+        {loading ? <div className="message" role="status">{zh?"正在读取本地数据集…":"Loading local dataset…"}</div>
+        : page === "methods" ? (
           <Methods />
         ) : !Object.hasOwn(names, page) ? (
           <div className="message">
@@ -84,9 +92,10 @@ function App() {
         ) : page === "datasets" ? (
           <Datasets highlight={dataset} />
         ) : (
-          <Workspace dataset={getDataset(dataset ?? defaultDataset)} />
+          current && <Workspace dataset={current} />
         )}
       </div>
+      </Catalog.Provider>
     </Locale.Provider>
   );
 }

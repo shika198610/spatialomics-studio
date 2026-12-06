@@ -1,0 +1,20 @@
+{
+  "id": "local-brain-example",
+  "name": ["Local paired brain section", "本地配对脑切片"],
+  "tissue": ["Mouse · brain", "鼠 · 脑"],
+  "assay": "Spatial ATAC–RNA-seq",
+  "modalities": [
+    {
+      "id": "RNA",
+      "type": "rna",
+      "file": "counts/rna.h5ad",
+      "input_state": "count_like_before_total_log"
+    },
+    {
+      "id": "ATAC",
+      "type": "atac",
+      "file": "counts/atac.h5ad",
+      "input_state": "peak_counts_before_tfidf"
+    }
+  ]
+}

@@ -22,7 +22,7 @@ import {
 import { Legend, Plot, PlotTools, origin, type DisplayScale } from "./Plot";
 import { ModSwitch, SliceStatus } from "./Shared";
 import { useSlice, type Modality, type Slice } from "./data";
-import { datasets, workspaceHref, type Dataset, useModalityName } from "./datasets";
+import { useDatasets, workspaceHref, type Dataset, useModalityName } from "./datasets";
 import { useText } from "./i18n";
 import { SlidingIndicator } from "./SlidingIndicator";
 import { AnalysisWorkspace, useWorkspaceLabels } from "./AnalysisWorkspace";
@@ -33,10 +33,12 @@ function FeaturePicker({
   names,
   current,
   change,
+  placeholder,
 }: {
   names: string[];
   current: string;
   change: (v: string) => void;
+  placeholder?: string;
 }) {
   const t = useText(),
     [open, setOpen] = useState(false),
@@ -99,7 +101,7 @@ function FeaturePicker({
             <input
               ref={input}
               aria-label={t("Search features", "搜索特征")}
-              placeholder={t("Search features…", "搜索特征…")}
+              placeholder={placeholder??t("Search features…", "搜索特征…")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
@@ -124,8 +126,9 @@ function FeaturePicker({
   );
 }
 export function Workspace({ dataset }: { dataset: Dataset }) {
+  const datasets=useDatasets();
   const t = useText(), labels=useWorkspaceLabels();
-  const {data,error,retry} = useSlice(dataset);
+  const {data,error,retry,loading} = useSlice(dataset);
   const [multi, setMulti] = useState(false);
   const [left, setLeft] = useState(() => window.innerWidth > 1100);
   const [right, setRight] = useState(() => window.innerWidth > 720);
@@ -174,7 +177,7 @@ export function Workspace({ dataset }: { dataset: Dataset }) {
             multi={multi&&dataset.modalities.length>1} right={right} setRight={setRight} size={size} setSize={setSize}/>}
           <AnalysisWorkspace key={"analysis-"+dataset.id} mode={mode} dataset={dataset}
             data={data} right={right} setRight={setRight} size={size} setSize={setSize}/>
-        </> : <div className="canvas-column"><SliceStatus error={error} retry={retry}/></div>}
+        </> : <div className="canvas-column"><SliceStatus dataset={dataset} loading={loading} error={error} retry={retry}/></div>}
       </div>
     </main>
   );
@@ -210,7 +213,8 @@ function ExploreContent({dataset,data,multi,right,setRight,size,setSize}: {
               <h1>
                 {multi
                   ? t("Paired spatial views", "配对空间视图")
-                  : t("Spatial expression", "空间表达")}
+                  : dataset.description[mod].feature[0]==="Feature"?t("Spatial expression", "空间表达")
+                    :t("Spatial peak signal", "空间峰信号")}
               </h1>
             </div>
             <button
@@ -289,16 +293,17 @@ function ExploreContent({dataset,data,multi,right,setRight,size,setSize}: {
                   {dataset.modalities.filter(m=>m!==mod).map(m=><option key={m} value={m}>{modalityName(m)}</option>)}
                 </select>
               </label>}
-              <label>{t("Feature", "特征")}</label>
+              <label>{t(...dataset.description[mod].feature)}</label>
               <FeaturePicker
                 key={mod}
                 current={current}
                 names={Object.keys(data.features[mod])}
+                placeholder={dataset.description[mod].feature[0]==="Feature"?undefined:t("Search genomic intervals…","搜索基因组区间…")}
                 change={(f) => setFeatures({ ...features, [mod]: f })}
               />
               <small>
                 {Object.keys(data.features[mod]).length}{" "}
-                {t("available features", "个可选特征")}
+                {t("available features", "个可选特征")}{" · "}{t(...dataset.description[mod].measurement)}
               </small>
             </section>
             <section>

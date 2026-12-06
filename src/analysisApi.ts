@@ -49,36 +49,91 @@ export type Comparison = Result<Config> & {
 export type PrepSummary = Result<{dataset: string}> & {
   modalities: Record<Model, {
     source_features: number; selected_features: number; components: number;
-    method: string; explained_fraction: number;
+    method: string; reduction?: string; explained_fraction: number;
+    first_component_depth_pearson?: number|null; dropped_first_component?: boolean;
   }>;
 };
 export type RequestError = {code: string; message: string};
+export interface TaskState {
+  operation: string; parameters: Record<string, unknown>;
+  status: "queued" | "running" | "completed" | "failed" | "cancelled";
+  stage: string; detail: string | null; completed: number; total: number | null;
+  items: [number, number] | null; elapsed_ms: number;
+  error: RequestError | null; result: {dataset: string} | null;
+}
+type ProgressObserver = (id: string, state: TaskState | null)=>void;
+
+export async function readTask(id: string, signal: AbortSignal): Promise<TaskState | null> {
+  const response = await fetch("/api/tasks/"+id,{signal,cache:"no-store"});
+  return response.status===200?response.json():null;
+}
+
+function observeTask(id: string, signal: AbortSignal, progress: ProgressObserver) {
+  const polling = new AbortController();
+  const cancel = ()=>{
+    // The server cancels only work that has not entered the compute lock.
+    fetch("/api/tasks/"+id,{method:"DELETE",keepalive:true}).catch(()=>{});
+  };
+  signal.addEventListener("abort",cancel,{once:true});
+  let timer=window.setTimeout(poll,380);
+  async function poll() {
+    try {
+      const state=await readTask(id,polling.signal);
+      if (state && !polling.signal.aborted) progress(id,state);
+    } catch {}
+    if (!polling.signal.aborted) timer=window.setTimeout(poll,360);
+  }
+  return ()=>{
+    polling.abort();
+    window.clearTimeout(timer);
+    signal.removeEventListener("abort",cancel);
+    progress(id,null);
+  };
+}
 
 export async function request<T>(
-  path: string, signal: AbortSignal, parameters?: object, slice?: Slice,
+  path: string, signal: AbortSignal, parameters?: object, slice?: Slice, progress?: ProgressObserver,
 ): Promise<T> {
   let response: Response;
+  const id=progress&&parameters?crypto.randomUUID().replaceAll("-",""):undefined;
+  const stop=id&&progress?observeTask(id,signal,progress):undefined;
   try {
-    response = await fetch("/api/" + path, parameters
-      ? { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(parameters), signal }
-      : { signal });
-  } catch {
-    throw {code: "offline", message: "Analysis service unavailable."};
+    try {
+      response = await fetch("/api/" + path, parameters
+        ? {method: "POST",headers: {"Content-Type":"application/json",...(id?{"X-Studio-Task":id}:{})},
+            body: JSON.stringify(parameters), signal}
+        : {signal});
+    } catch {
+      throw {code: "offline",message:"Analysis service unavailable."};
+    }
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || payload === null) {
+      const detail = payload?.detail;
+      if (detail?.code) throw detail;
+      if (response.status === 422) throw {code:"invalid_parameters",message:"Check the analysis parameters."};
+      throw {code:response.status >= 500 && payload ? "server_error" : "offline",message:"Analysis service could not respond."};
+    }
+    if (slice && (payload.positions?.length !== slice.spots.length ||
+        !slice.spots.every(([id], i) => payload.positions[i] === id))) {
+      throw {code:"position_mismatch",message:"Result position IDs differ from the displayed slice."};
+    }
+    return payload as T;
+  } finally {
+    stop?.();
   }
-  const payload = await response.json().catch(() => null);
-  if (!response.ok || payload === null) {
-    const detail = payload?.detail;
-    if (detail?.code) throw detail;
-    if (response.status === 422) throw { code: "invalid_parameters", message: "Check the analysis parameters." };
-    throw { code: response.status >= 500 && payload ? "server_error" : "offline",
-      message: "Analysis service could not respond." };
-  }
-  if (slice && (payload.positions?.length !== slice.spots.length ||
-      !slice.spots.every(([id], i) => payload.positions[i] === id))) {
-    throw { code: "position_mismatch", message: "Result position IDs differ from the displayed slice." };
-  }
-  return payload as T;
+}
+
+function useTaskProgress() {
+  const [updates,setUpdates]=useState<Record<string,TaskState>>({});
+  const update:ProgressObserver=(id,state)=>setUpdates(previous=>{
+    if (state) return {...previous,[id]:state};
+    if (!(id in previous)) return previous;
+    const next={...previous};
+    delete next[id];
+    return next;
+  });
+  const progress=Object.values(updates);
+  return {update,clear:()=>setUpdates({}),current:progress.find(task=>task.status==="running")??progress[0],count:progress.length};
 }
 
 export function useCalculation<T>() {
@@ -86,20 +141,22 @@ export function useCalculation<T>() {
   const [result, setResult] = useState<{value: T; key: string}>();
   const [error, setError] = useState<RequestError>();
   const [started, setStarted] = useState<number | null>(null);
+  const progress=useTaskProgress();
 
   useEffect(() => () => {
     controller.current?.abort();
     controller.current = null;
   }, []);
 
-  async function run(key: string, job: (signal: AbortSignal) => Promise<T>) {
+  async function run(key: string, job: (signal: AbortSignal, progress: ProgressObserver) => Promise<T>) {
     if (controller.current) return;
     const pending = new AbortController();
     controller.current = pending;
     setError(undefined);
     setStarted(Date.now());
+    progress.clear();
     try {
-      const value = await job(pending.signal);
+      const value = await job(pending.signal,(id,state)=>{if(!pending.signal.aborted) progress.update(id,state);});
       if (!pending.signal.aborted) setResult({value, key});
     } catch (failure) {
       if (!pending.signal.aborted) setError(failure as RequestError);
@@ -111,21 +168,23 @@ export function useCalculation<T>() {
     }
   }
 
-  return { result, error, started, run };
+  return {result,error,started,run,task:progress.current};
 }
 
 export function useAutomaticCalculation<T>(key: string, enabled: boolean, delay: number,
-  job: (signal: AbortSignal) => Promise<T>) {
+  job: (signal: AbortSignal, progress: ProgressObserver) => Promise<T>) {
   const [result, setResult] = useState<{value: T; key: string}>();
   const [failure, setFailure] = useState<{error: RequestError; key: string}>();
   const [running, setRunning] = useState<{key: string; time: number}>();
   const [retry, setRetry] = useState(0);
-  const execute = useEffectEvent((signal: AbortSignal) => job(signal));
+  const progress=useTaskProgress();
+  const execute = useEffectEvent((signal: AbortSignal) => job(signal,(id,state)=>{if(!signal.aborted) progress.update(id,state);}));
   const settled = result?.key === key;
   useEffect(() => {
     if (!enabled || settled) return;
     const pending = new AbortController();
     setFailure(undefined);
+    progress.clear();
     const timer = window.setTimeout(async () => {
       setRunning({key, time: Date.now()});
       try {
@@ -147,7 +206,7 @@ export function useAutomaticCalculation<T>(key: string, enabled: boolean, delay:
   const error = failure?.key === key && enabled ? failure.error : undefined;
   return {result, error, stale: !!result && !settled,
     started: enabled && running?.key === key ? running.time : null,
-    scheduled: enabled && !settled && !error && running?.key !== key,
+    scheduled: enabled && !settled && !error && running?.key !== key, task:running?.key===key?progress.current:undefined,
     retry: () => setRetry(n => n + 1)};
 }
 

@@ -14,6 +14,36 @@
         "蛋白质"
       ],
       "display_scale": "linear"
+    },
+    "atac": {
+      "name": [
+        "ATAC",
+        "ATAC"
+      ],
+      "display_scale": "linear",
+      "feature_kind": [
+        "Accessibility peak",
+        "可及性峰"
+      ],
+      "measurement": [
+        "Published peak counts (X)",
+        "发布峰计数（X）"
+      ]
+    },
+    "histone": {
+      "name": [
+        "Histone modification",
+        "组蛋白修饰"
+      ],
+      "display_scale": "linear",
+      "feature_kind": [
+        "Histone peak",
+        "组蛋白修饰峰"
+      ],
+      "measurement": [
+        "Published CUT&Tag peak counts (X)",
+        "发布 CUT&Tag 峰计数（X）"
+      ]
     }
   },
   "datasets": {
@@ -213,6 +243,262 @@
               -14
             ]
           }
+        }
+      ]
+    },
+    "brain-atac": {
+      "name": [
+        "Mouse Brain P22 — RNA + ATAC",
+        "小鼠脑 P22 · RNA + ATAC"
+      ],
+      "tissue": [
+        "Mouse · brain coronal section",
+        "鼠 · 脑冠状切片"
+      ],
+      "species": [
+        "Mouse",
+        "鼠"
+      ],
+      "assay": "Spatial ATAC–RNA-seq",
+      "release_doi": "10.5281/zenodo.15471869",
+      "credit": "Rutkowski et al. · mTopic / Zenodo",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "paper": "https://doi.org/10.1038/s41586-023-05795-1",
+      "citation": "Zhang et al. (2023)",
+      "reference_labels": false,
+      "reference": [
+        "No verified spot labels in release",
+        "发布包无已验证位点标签"
+      ],
+      "browse_file": "data/brain-atac.json",
+      "distribution": {
+        "record": 15471869,
+        "name": "P22_Mouse_Brain_ATAC_RNA_raw.h5mu",
+        "bytes": 74142256,
+        "md5": "598f391d9effd086c2c2a7e41915ecd6"
+      },
+      "geo": [
+        "GSM6753043",
+        "GSM6758285"
+      ],
+      "modalities": [
+        {
+          "id": "RNA",
+          "type": "rna",
+          "group": "mod/rna",
+          "matrix_file": "mtopic/P22_Mouse_Brain_ATAC_RNA_raw.h5mu",
+          "matrix_key": "X",
+          "position_ids": "obs/_index",
+          "sha256": "c3a4bd093b25671dd9d0334674a83eb5c480c98c3894203ca0ba1a494f17a8a8",
+          "coordinates": {
+            "kind": "indexed_columns",
+            "group": "/",
+            "ids": "obsm/coords/_index",
+            "x": "obsm/coords/x",
+            "y": "obsm/coords/y",
+            "offset": [
+              0,
+              0
+            ]
+          },
+          "input_state": "count_like_before_total_log",
+          "preprocessing": "total_log1p"
+        },
+        {
+          "id": "ATAC",
+          "type": "atac",
+          "group": "mod/atac",
+          "matrix_file": "mtopic/P22_Mouse_Brain_ATAC_RNA_raw.h5mu",
+          "matrix_key": "X",
+          "position_ids": "obs/_index",
+          "sha256": "c3a4bd093b25671dd9d0334674a83eb5c480c98c3894203ca0ba1a494f17a8a8",
+          "coordinates": {
+            "kind": "indexed_columns",
+            "group": "/",
+            "ids": "obsm/coords/_index",
+            "x": "obsm/coords/x",
+            "y": "obsm/coords/y",
+            "offset": [
+              0,
+              0
+            ]
+          },
+          "input_state": "peak_counts_before_tfidf",
+          "preprocessing": "tfidf_lsi"
+        }
+      ]
+    },
+    "brain-h3k27ac": {
+      "name": [
+        "Mouse Brain P22 — RNA + H3K27ac",
+        "小鼠脑 P22 · RNA + H3K27ac"
+      ],
+      "tissue": [
+        "Mouse · brain coronal section",
+        "鼠 · 脑冠状切片"
+      ],
+      "species": [
+        "Mouse",
+        "鼠"
+      ],
+      "assay": "Spatial CUT&Tag–RNA-seq",
+      "release_doi": "10.5281/zenodo.15471869",
+      "credit": "Rutkowski et al. · mTopic / Zenodo",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "paper": "https://doi.org/10.1038/s41586-023-05795-1",
+      "citation": "Zhang et al. (2023)",
+      "reference_labels": false,
+      "reference": [
+        "No verified spot labels in release",
+        "发布包无已验证位点标签"
+      ],
+      "browse_file": "data/brain-h3k27ac.json",
+      "distribution": {
+        "record": 15471869,
+        "name": "P22_Mouse_Brain_H3K27ac_RNA_raw.h5mu",
+        "bytes": 60626742,
+        "md5": "8267be6220bad2811547d9eb28e43b78"
+      },
+      "geo": [
+        "GSM6753045",
+        "GSM6704979"
+      ],
+      "modalities": [
+        {
+          "id": "RNA",
+          "type": "rna",
+          "group": "mod/rna",
+          "matrix_file": "mtopic/P22_Mouse_Brain_H3K27ac_RNA_raw.h5mu",
+          "matrix_key": "X",
+          "position_ids": "obs/_index",
+          "sha256": "7d95c20a2da52031a3bc842013452c7e671011ef2b68cedecf1925b97359b37c",
+          "coordinates": {
+            "kind": "indexed_columns",
+            "group": "/",
+            "ids": "obsm/coords/_index",
+            "x": "obsm/coords/x",
+            "y": "obsm/coords/y",
+            "offset": [
+              0,
+              0
+            ]
+          },
+          "input_state": "count_like_before_total_log",
+          "preprocessing": "total_log1p"
+        },
+        {
+          "id": "H3K27ac",
+          "type": "histone",
+          "mark": "H3K27ac",
+          "name": [
+            "H3K27ac",
+            "H3K27ac"
+          ],
+          "group": "mod/h3k27ac",
+          "matrix_file": "mtopic/P22_Mouse_Brain_H3K27ac_RNA_raw.h5mu",
+          "matrix_key": "X",
+          "position_ids": "obs/_index",
+          "sha256": "7d95c20a2da52031a3bc842013452c7e671011ef2b68cedecf1925b97359b37c",
+          "coordinates": {
+            "kind": "indexed_columns",
+            "group": "/",
+            "ids": "obsm/coords/_index",
+            "x": "obsm/coords/x",
+            "y": "obsm/coords/y",
+            "offset": [
+              0,
+              0
+            ]
+          },
+          "input_state": "histone_peak_counts",
+          "preprocessing": "depth_log_peak_svd"
+        }
+      ]
+    },
+    "brain-h3k4me3": {
+      "name": [
+        "Mouse Brain P22 — RNA + H3K4me3",
+        "小鼠脑 P22 · RNA + H3K4me3"
+      ],
+      "tissue": [
+        "Mouse · brain coronal section",
+        "鼠 · 脑冠状切片"
+      ],
+      "species": [
+        "Mouse",
+        "鼠"
+      ],
+      "assay": "Spatial CUT&Tag–RNA-seq",
+      "release_doi": "10.5281/zenodo.15471869",
+      "credit": "Rutkowski et al. · mTopic / Zenodo",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "paper": "https://doi.org/10.1038/s41586-023-05795-1",
+      "citation": "Zhang et al. (2023)",
+      "reference_labels": false,
+      "reference": [
+        "No verified spot labels in release",
+        "发布包无已验证位点标签"
+      ],
+      "browse_file": "data/brain-h3k4me3.json",
+      "distribution": {
+        "record": 15471869,
+        "name": "P22_Mouse_Brain_H3K4me3_RNA_raw.h5mu",
+        "bytes": 63739856,
+        "md5": "79e01e53265c39182a1285d3673a9c73"
+      },
+      "geo": [
+        "GSM6753046",
+        "GSM6704980"
+      ],
+      "modalities": [
+        {
+          "id": "RNA",
+          "type": "rna",
+          "group": "mod/rna",
+          "matrix_file": "mtopic/P22_Mouse_Brain_H3K4me3_RNA_raw.h5mu",
+          "matrix_key": "X",
+          "position_ids": "obs/_index",
+          "sha256": "69a434ef12469a787430c1f5d7848c14bb06c914ca57d819f594a063d7d3d15a",
+          "coordinates": {
+            "kind": "indexed_columns",
+            "group": "/",
+            "ids": "obsm/coords/_index",
+            "x": "obsm/coords/x",
+            "y": "obsm/coords/y",
+            "offset": [
+              0,
+              0
+            ]
+          },
+          "input_state": "count_like_before_total_log",
+          "preprocessing": "total_log1p"
+        },
+        {
+          "id": "H3K4me3",
+          "type": "histone",
+          "mark": "H3K4me3",
+          "name": [
+            "H3K4me3",
+            "H3K4me3"
+          ],
+          "group": "mod/h3k4me3",
+          "matrix_file": "mtopic/P22_Mouse_Brain_H3K4me3_RNA_raw.h5mu",
+          "matrix_key": "X",
+          "position_ids": "obs/_index",
+          "sha256": "69a434ef12469a787430c1f5d7848c14bb06c914ca57d819f594a063d7d3d15a",
+          "coordinates": {
+            "kind": "indexed_columns",
+            "group": "/",
+            "ids": "obsm/coords/_index",
+            "x": "obsm/coords/x",
+            "y": "obsm/coords/y",
+            "offset": [
+              0,
+              0
+            ]
+          },
+          "input_state": "histone_peak_counts",
+          "preprocessing": "depth_log_peak_svd"
         }
       ]
     }

@@ -66,8 +66,8 @@ try {
   await shot("01-home-en");
   await shot("02-home-full", true);
   await nav("Datasets");
-  await page.locator(".dataset-card canvas").nth(2).waitFor();
-  assert.equal(await page.locator(".dataset-card canvas").count(),3);
+  await page.locator(".dataset-card img").nth(2).waitFor();
+  assert.ok(await page.locator(".dataset-card img").count()>=3);
   for (const id of ["hln","spleen","thymus"]) {
     const link=page.locator("#dataset-"+id).getByRole("link",{name:"Open in workspace"});
     assert.equal(await link.getAttribute("href"),"#/workspace/"+id);
@@ -212,7 +212,8 @@ try {
       await nav(p);
       await page.getByRole("navigation").getByRole("link",{name:p,exact:true})
         .and(page.locator('[aria-current="page"]')).waitFor();
-      if (p === "Workspace" || p === "Datasets") await canvas.waitFor();
+      if (p === "Workspace") await canvas.waitFor();
+      if (p === "Datasets") await page.locator(".dataset-card img").first().waitFor();
       await checkOverflow();
     }
   }
@@ -242,6 +243,7 @@ try {
       return Promise.reject(new DOMException("Blocked","NotAllowedError"));
     };
   });
+  await page.evaluate(()=>window.scrollTo(0,0));
   await page.reload();
   await page.evaluate(()=>window.scrollTo(0,0));
   await page.waitForFunction(()=>document.documentElement.dataset.blockedAutoplay==="true");
@@ -271,7 +273,7 @@ try {
   await page.waitForFunction(()=>document.querySelector(".demo-frame img")?.naturalWidth>0);
   assert.equal(await btn("Play demo").count(),0);
   assert.deepEqual(errors, []);
-  console.log("PASS: 3 registered slices, source spot details, shared layouts, looping/pause/offscreen video, reduced motion, autoplay fallback, loading and retry.");
+  console.log("PASS: all three v0.3 slices, source spot details, shared layouts, looping/pause/offscreen video, reduced motion, autoplay fallback, loading and retry.");
   if (process.env.STUDIO_RECORD === "1") {
     const viewport = { width: 1440, height: 900 };
     const demo = await browser.newPage({

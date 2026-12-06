@@ -146,7 +146,7 @@ class CoreTests(unittest.TestCase):
             beta=save("Tags","protein",list(range(11,-1,-1)))
             bad=save("Mismatch","protein",list(range(12)),wrong_id=True)
             shifted=save("Shifted","protein",list(range(12)),wrong_coordinate=True)
-            unsupported={**beta,"id":"Chromatin","type":"atac"}
+            unsupported={**beta,"id":"Chromatin","type":"metabolomics"}
             entries={"single":[alpha],"paired":[alpha,beta],"unpaired":[alpha,bad],
                      "misplaced":[alpha,shifted],"future":[alpha,beta,unsupported]}
             synthetic={key:{"modalities":items,"name":[key,key],"browse_file":"synthetic.json",

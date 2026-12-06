@@ -11,20 +11,42 @@ export interface Slice {
   default: Record<Modality, string>;
   spacing: number;
 }
+export type SliceLoad = {id:string; phase:"download"|"validate"; started:number; bytes:number; total:number|null};
 
 const cache = new Map<Dataset["id"], Slice>();
 
 export function useSlice(dataset: Dataset, enabled = true) {
   const [retry, setRetry] = useState(0);
   const [failure, setFailure] = useState<{id: Dataset["id"]; attempt: number}>();
+  const [loading,setLoading]=useState<SliceLoad>();
   const [, setLoaded] = useState(0);
   useEffect(() => {
     if (!enabled || cache.has(dataset.id)) return;
     const abort = new AbortController();
-    fetch(import.meta.env.BASE_URL + dataset.file, { signal: abort.signal })
-      .then((r) => {
+    const path=dataset.local?dataset.file:import.meta.env.BASE_URL + dataset.file;
+    const start:SliceLoad={id:dataset.id,phase:"download",started:Date.now(),bytes:0,total:null};
+    setLoading(start);
+    fetch(path, {signal: abort.signal, cache:dataset.local?"no-store":"default"})
+      .then(async (r) => {
         if (!r.ok) throw Error(String(r.status));
-        return r.json();
+        const reader=r.body?.getReader();
+        if (!reader) return r.json();
+        const length=Number(r.headers.get("content-length"));
+        const total=!r.headers.get("content-encoding")&&length>0?length:null;
+        const decoder=new TextDecoder();
+        let bytes=0, last=0, document="";
+        while (true) {
+          const {done,value}=await reader.read();
+          if (done) break;
+          bytes+=value.byteLength;
+          document+=decoder.decode(value,{stream:true});
+          if (!abort.signal.aborted&&Date.now()-last>=100) {
+            setLoading({...start,bytes,total});
+            last=Date.now();
+          }
+        }
+        if (!abort.signal.aborted) setLoading({...start,phase:"validate",bytes,total});
+        return JSON.parse(document+decoder.decode());
       })
       .then((d: Slice) => {
         if (d.schema !== 1 || !Array.isArray(d.spots) || d.spots.length !== dataset.count ||
@@ -53,6 +75,7 @@ export function useSlice(dataset: Dataset, enabled = true) {
       });
     return () => abort.abort();
   }, [dataset, enabled, retry]);
-  return { data: cache.get(dataset.id), error: failure?.id === dataset.id && failure.attempt === retry,
+  return { data: cache.get(dataset.id), loading:loading?.id===dataset.id?loading:undefined,
+    error: failure?.id === dataset.id && failure.attempt === retry,
     retry: () => setRetry(n => n+1) };
 }

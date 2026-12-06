@@ -131,8 +131,28 @@ def prepare(dataset):
 
 
 def main():
-    facts = {key: prepare(key) for key in ("hln", *MOUSE_DIGESTS)}
-    (BASE / "src/dataset-facts.json").write_text(json.dumps(facts, indent=2) + "\n", encoding="utf8")
+    import argparse
+    import sys
+    if not __package__:
+        sys.path.insert(0, str(BASE))
+    from backend.browse import build_browse, write_json
+
+    registry = json.loads((BASE / "src/dataset-registry.json").read_text(encoding="utf8"))["datasets"]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dataset", nargs="?", default="all", choices=["all", *registry])
+    args = parser.parse_args()
+    facts_file = BASE / "src/dataset-facts.json"
+    facts = json.loads(facts_file.read_text(encoding="utf8"))
+    for key, entry in registry.items():
+        if args.dataset not in ("all", key):
+            continue
+        if "distribution" in entry:
+            payload, facts[key], _ = build_browse(entry["modalities"], RAW)
+            write_json(BASE / "public" / entry["browse_file"], payload)
+            print(f"{key}: {facts[key]['count']:,} positions, {facts[key]['dimensions']}, browse {facts[key]['coverage']}")
+        else:
+            facts[key] = prepare(key)
+    write_json(facts_file, facts, pretty=True)
 
 
 if __name__ == "__main__":

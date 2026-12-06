@@ -13,6 +13,7 @@ from sklearn.cluster import KMeans, SpectralClustering
 from backend.adapters import adapter_for
 from backend.datasets import load_modality, modality_spec, positions
 from backend.registry import AnalysisError
+from backend.task_status import stage, stage_items
 
 UMAP_NEIGHBORS = 15
 UMAP_MIN_DIST = 0.1
@@ -23,7 +24,10 @@ MAX_INTERACTIVE_K = 30
 @lru_cache(maxsize=12)
 def prepare(key, modality):
     descriptor = modality_spec(key.dataset, modality)
-    return adapter_for(descriptor["type"]).prepare(load_modality(key, modality), descriptor)
+    stage("load_source",modality)
+    source = load_modality(key, modality)
+    stage({"rna":"pca","protein":"pca","atac":"lsi","histone":"svd"}.get(descriptor["type"],"prepare"),modality)
+    return adapter_for(descriptor["type"]).prepare(source, descriptor)
 
 
 def balance(values):
@@ -71,6 +75,7 @@ def representation(key, modality, weights=()):
     features = {m: prepare(key, m) for m, weight in weights if weight > 0}
     if any(block.ids != positions(key).ids for block in features.values()):
         raise AnalysisError("position_mismatch", "Modality adapters returned different position orders.")
+    stage("fusion")
     return fuse({m: block.values for m, block in features.items()},
                 {m: weight for m, weight in weights if weight > 0})
 
@@ -91,6 +96,8 @@ def ordered_neighbors(values, k):
         raise AnalysisError("invalid_k", "K must be smaller than the number of positions.")
     neighbors = np.empty((n, k), dtype=np.int32)
     distances = np.empty((n, k), dtype=np.float64)
+    stage("knn")
+    stage_items(0,n)
     # Bound temporary memory. Stable ordering breaks exact ties by verified slice row.
     for start in range(0, n, 128):
         block = cdist(values[start:start+128], values, metric="euclidean")
@@ -99,10 +106,12 @@ def ordered_neighbors(values, k):
         order = np.argsort(block, axis=1, kind="stable")[:, :k]
         neighbors[start:start+len(block)] = order
         distances[start:start+len(block)] = np.take_along_axis(block, order, axis=1)
+        stage_items(start+len(block),n)
     return neighbors, distances
 
 
 def graph_from_order(neighbors, distances, k):
+    stage("graph_statistics")
     n = len(neighbors)
     if not 0 < k <= neighbors.shape[1]:
         raise AnalysisError("invalid_k", "K must be smaller than the number of positions.")
@@ -155,6 +164,7 @@ def embed(key, modality, weights, seed):
                  force_approximation_algorithm=True, precomputed_knn=(ids, deltas, None))
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", message="precomputed_knn.*")
+        stage("umap",modality)
         points = model.fit_transform(values)
     if points.shape != (len(values), 2) or not np.isfinite(points).all():
         raise AnalysisError("embedding_failed", "UMAP did not return finite 2D coordinates.")
@@ -183,6 +193,7 @@ def cluster(key, modality, weights, algorithm, count, seed, k):
     try:
         with warnings.catch_warnings(record=True) as observed:
             warnings.simplefilter("always")
+            stage(algorithm,modality)
             assigned = model.fit_predict(values)
     except (ArpackNoConvergence, ValueError, RuntimeError) as exc:
         raise AnalysisError("clustering_failed", "Clustering failed with these parameters.") from exc

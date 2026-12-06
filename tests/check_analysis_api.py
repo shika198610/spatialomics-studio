@@ -23,7 +23,7 @@ def run(base, save):
             return json.load(error)
 
     assert request("health")["status"]=="ready"
-    assert len(request("datasets"))==3
+    assert {"hln", "spleen", "thymus"} <= {item["dataset"] for item in request("datasets")}
     request("datasets/invalid/metadata",status=404)
     for path, body in [
         ("graph",{"dataset":"invalid"}),

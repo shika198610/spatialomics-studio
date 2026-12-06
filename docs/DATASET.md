@@ -92,3 +92,35 @@ Long（2023）的 SpatialGlue v3 发布包声明 CC BY 4.0。选取 SPOTS 的 Sp
 
 人类淋巴结 RNA 和两套鼠源数据采用对应发布方的运行入口或教程作为预处理依据。HLN ADT 的源文件缺少上游校正的完整记录，本阶段沿用其发布值并按特征标准化。HLN 标签缺少可验证的 ID 映射，所选鼠源 H5AD 的 obs 未提供可靠参考标注。[方法与引用](ALGORITHMS.md) · [数据审计与基准 JSON](experiments/phase2b-benchmarks.json) · [Phase 2B 验收](PHASE2B_REPORT.md)
 
+## Phase 2C · 小鼠 P22 脑冠状切片
+
+三张相互独立的切片均来自 Zhang 等人（2023），采用空间 ATAC–RNA-seq 或空间 CUT&Tag–RNA-seq 在同一切片中配对测量。固定使用 mTopic **v2** 的 `raw.h5mu`。其中 `raw` 指 mTopic 工作流过滤与训练前的发布矩阵。三份文件的 RNA 和峰 `X` 均为非负整数值、float32 CSR，`raw` 和 `layers` 未提供另一套源矩阵。峰矩阵非零值为 1–4，以下“计数”专指**发布峰矩阵的计数值**。可依据 CC BY 4.0 分发带署名的浏览子集。 [mTopic v2 数据](https://zenodo.org/records/15471869) · [GEO 按切片的对应说明](https://zenodo.org/records/20044694) · [原始论文](https://www.nature.com/articles/s41586-023-05795-1)
+
+|切片 ID|配对位点|完整 RNA / 峰特征|非零 RNA / 峰值|压缩 H5MU 字节|GEO RNA / 峰|
+|---|---:|---:|---:|---:|---|
+|`brain-atac`|9,215|22,803 / 70,152|9,887,966 / 23,285,856|74,142,256|GSM6753043 / GSM6758285|
+|`brain-h3k27ac`|9,370|23,342 / 49,615|14,175,790 / 12,677,662|60,626,742|GSM6753045 / GSM6704979|
+|`brain-h3k4me3`|9,548|22,683 / 46,285|12,688,248 / 16,783,895|63,739,856|GSM6753046 / GSM6704980|
+
+`/mod/rna` 与 `/mod/atac`、`/mod/h3k27ac`、`/mod/h3k4me3` 各有自己的 `obs/_index`。`/obsm/coords` 独立记录条形码及 x/y，按条形码连接坐标表、全局 `obs/_index` 和两种测量。另外核对 `obsmap` 的每个 1 基索引。三张切片的所有标签集合均完整一致，各切片保留全部位点。画布保持原坐标、正负号与横纵比例，轴以发布坐标单位显示。不同切片的条形码不能跨切片配对。
+
+浏览数据每模态 48 个特征。RNA 优先收录已存在的脑组织常用分子，例如 `Mbp` 和 `Snap25`，其余按检出位点数选择。峰按实测检出位置数选择，保留发布区间名，例如 `chr13-9011625-9011926`。没有将峰赋给邻近基因。完整科学分析读取全部发布特征后独立筛选。输入 SHA-256、发布大小及样本来源写入 [数据注册表](../src/dataset-registry.json)。
+
+```powershell
+.\.venv\Scripts\python.exe scripts/download_data.py brain-atac
+.\.venv\Scripts\python.exe scripts/prepare_data.py brain-atac
+.\.venv\Scripts\python.exe -m tests.verify_brain_export
+```
+
+两种组蛋白修饰的下载和生成命令分别将 `brain-atac` 替换为 `brain-h3k27ac` 和 `brain-h3k4me3`。验证命令同时核对三张切片。
+
+### 候选源与参考标签
+
+|来源|实际核查及采用情况|
+|---|---|
+|[SpatialGlue v3](https://zenodo.org/records/10362607)|读取 671.9 MB ZIP 的远程目录。含 ATAC、H3K4me3、H3K27ac、H3K27me3 四个脑切片文件夹，每个含 RNA H5AD 与 `adata_peaks_normalized.h5ad`。ATAC 配对两个 ZIP 成员压缩后约 211.4 MB。采用具有独立坐标表、单切片文件更小的 mTopic 源。|
+|[PRAGA v2](https://zenodo.org/records/14591305)|读取 247.6 MB ZIP 的实际目录。`Mouse_Brain` 含两个 H5AD（压缩后约 231.1 MB）。抽取 `MB_cluster.txt` 后发现 9,196 行整数簇编号，文件无位点 ID，规模与本阶段的 9,215 位点不同。原有人类淋巴结继续使用该发布。|
+|[UCSC Brain Spatial Omics](https://cells.ucsc.edu/?ds=brain-spatial-omics)|门户列出 P22 ATAC 和多种 CUT&Tag，以及较小的 P21 ATAC。实际下载 P22 ATAC 的 [`dataset.json`](https://cells.ucsc.edu/brain-spatial-omics/p22-atac/dataset.json) 与 [`meta.tsv`](https://cells.ucsc.edu/brain-spatial-omics/p22-atac/meta.tsv)。后者 9,215 个 ID 全部匹配 mTopic，注释字段仅为 `RNA_clusters` 和 `ATAC_clusters` 两组预测簇。|
+|[Zhang 等人的空间三组学](https://www.nature.com/articles/s41586-025-09663-y)|论文和 NeMO 公开小鼠处理子集合确认存在 RNA、ATAC 和蛋白质。母集合受限，公开处理子集合分别发布，ATAC 子集合约 35.71 GB，未列许可。本阶段未核实同一切片的三文件对齐与可再分发许可。[NeMO](https://assets.nemoarchive.org/col-1w5kt2k)|
+
+实测的 mTopic `raw` 表仅有条形码及测量统计，缺少逐位点参考标签。Allen 脑图谱可供后续人工核对，但本阶段没有生成可复现的切片至图谱标签映射。

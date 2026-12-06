@@ -4,24 +4,24 @@ import {
   BookOpen,
   Crosshair,
   Database,
+  FileUp,
   Route,
 } from "lucide-react";
 import { useEffect,useRef,useState } from "react";
-import { useSlice } from "./data";
-import { datasets, type Dataset, type DatasetId, workspaceHref, paper, useModalityName } from "./datasets";
+import { datasets, type Dataset, type DatasetId, workspaceHref, paper, releaseVersion, useDatasets, useModalityName, useRefreshCatalog } from "./datasets";
+import { DatasetImport, retireDataset, useImportError } from "./DatasetImport";
 import { ProductDemo } from "./Demo";
 import { useText } from "./i18n";
 import {
   CatalogRow,
   Foot,
-  Preview,
   Stats,
   WorkspaceLink,
-  SliceStatus,
 } from "./Shared";
 
 export function Home() {
   const t = useText();
+  const collection=useDatasets();
   const home = useRef<HTMLElement>(null);
   useEffect(() => {
     const observer = new IntersectionObserver(entries=>{
@@ -39,7 +39,7 @@ export function Home() {
         <section className="hero">
           <div className="hero-copy">
             <div className="release">
-              <span /> {t("RESEARCH SOFTWARE", "科研软件")} <i /> v0.3
+              <span /> {t("RESEARCH SOFTWARE", "科研软件")} <i /> {releaseVersion}
             </div>
             <h1>
               {t("Explore biology", "在空间环境中")}
@@ -51,8 +51,8 @@ export function Home() {
             </h1>
             <p>
               {t(
-                "An interactive workspace for exploring paired RNA and protein expression in tissue.",
-                "在交互式科研工作台中，探索组织切片上配对的 RNA 与蛋白质表达。",
+                "An interactive workspace for exploring and comparing paired molecular measurements in tissue.",
+                "在交互式科研工作台中，探索和比较组织切片上的配对分子测量。",
               )}
             </p>
             <div className="actions">
@@ -78,7 +78,7 @@ export function Home() {
               {t("View datasets", "查看数据集")} <ArrowRight size={16} />
             </a>
           </div>
-          {datasets.map(dataset=><CatalogRow key={dataset.id} dataset={dataset}/>)}
+          {collection.map(dataset=><CatalogRow key={dataset.id} dataset={dataset}/>)}
         </section>
         <section className="home-section workflow">
           <div className="kicker">
@@ -135,48 +135,99 @@ export function Home() {
   );
 }
 function DatasetCard({dataset}:{dataset:Dataset}) {
-  const t=useText(), name=useModalityName(dataset);
+  const t=useText(), name=useModalityName(dataset), refresh=useRefreshCatalog(), describe=useImportError();
+  const [retiring,setRetiring]=useState(false), [error,setError]=useState<string>();
   const counts=(numbers:Record<string,number>)=>dataset.modalities.map(m=>numbers[m].toLocaleString("en-US")+" "+name(m)).join(" + ");
-  const host=useRef<HTMLElement>(null);
-  const [near,setNear]=useState(false);
-  useEffect(()=>{
-    const observer=new IntersectionObserver(([entry])=>{
-      if(entry.isIntersecting){setNear(true);observer.disconnect();}
-    },{rootMargin:"180px"});
-    observer.observe(host.current!);
-    return ()=>observer.disconnect();
-  },[]);
-  const {data,error,retry}=useSlice(dataset,near);
-  return <article className="dataset-card" ref={host} id={"dataset-"+dataset.id}>
-    <div className="catalog-preview">
-      {data ? <Preview data={data} dataset={dataset}/> : <SliceStatus error={error} retry={retry}/>}
-    </div>
-    <h2>{t(...dataset.name)}</h2>
-    <p className="dataset-subtitle">{t(...dataset.tissue)} · {dataset.assay}</p>
-    <dl className="dataset-facts">
-      <div><dt>{t("Paired positions","配对位点")}</dt><dd>{dataset.count.toLocaleString("en-US")}</dd></div>
-      <div><dt>{t("Published features","发布特征")}</dt><dd>{counts(dataset.dimensions)}</dd></div>
-      <div><dt>{t("Browsable features","可浏览特征")}</dt><dd>{counts(dataset.coverage)}</dd></div>
-    </dl>
-    <a className="btn primary" href={workspaceHref(dataset.id)}>{t("Open in workspace","在工作台中打开")} <ArrowRight size={15}/></a>
-    <div className="dataset-references">
-      <a href={dataset.source}>{dataset.credit} <ArrowUpRight size={12}/></a>
-      <a href={dataset.paper}>Long et al. (2024) <ArrowUpRight size={12}/></a>
-      <a href={dataset.license}>CC BY 4.0 <ArrowUpRight size={12}/></a>
+  const preview=dataset.preview;
+  const previewUrl=preview&&(dataset.local?preview.file:import.meta.env.BASE_URL+preview.file);
+  const fmt=(value:number)=>value.toLocaleString("en-US",{maximumSignificantDigits:4});
+  async function retire() {
+    if (!window.confirm(t("Archive this local dataset? It will be removed from the Studio catalog.","归档此本地数据集？数据集将从平台目录中移除。"))) return;
+    setRetiring(true);setError(undefined);
+    try {await retireDataset(dataset);await refresh();}
+    catch (failure) {setError(describe(failure));}
+    finally {setRetiring(false);}
+  }
+  return <article className="dataset-card" id={"dataset-"+dataset.id}>
+    <a className="dataset-card-main" href={workspaceHref(dataset.id)} aria-label={t("Open in workspace","在工作台中打开")}
+      aria-describedby={"heading-"+dataset.id}>
+      <figure className="catalog-preview">
+        {preview&&previewUrl ? <img src={previewUrl} width="640" height="360" loading="lazy" decoding="async"
+          alt={t("Measured tissue positions colored by","按以下特征着色的实测组织位点")+" "+name(preview.modality)+" · "+preview.feature}/>
+          :<span className="preview-unavailable">{t("No static preview available","暂无静态预览")}</span>}
+        <span className="catalog-preview-action" aria-hidden="true">{t("Click to explore","点击探索")} <ArrowUpRight size={13}/></span>
+      </figure>
+      <div className="dataset-card-body">
+        {preview&&<p className="preview-note">{name(preview.modality)} · <span className="scientific-id">{preview.feature}</span> · {
+          preview.scale==="log"?"ln(1 + X)":"X"} · {fmt(preview.min)}–{fmt(preview.max)}</p>}
+        <h2 id={"heading-"+dataset.id}>{t(...dataset.name)}</h2>
+        <p className="dataset-subtitle">{t(...dataset.species)} · {t(...dataset.tissue).split(" · ").at(-1)} · {dataset.assay}</p>
+        <div className="dataset-tags">
+          {dataset.modalities.map(modality=><span key={modality}>{name(modality)}</span>)}
+        </div>
+        <div className="dataset-card-action"><span>{dataset.count.toLocaleString("en-US")} {t("positions","位点")}</span>
+          <span>{t("Open in workspace","在工作台中打开")} <ArrowRight size={15}/></span></div>
+      </div>
+    </a>
+    <div className="dataset-card-footer">
+      <details>
+        <summary>{t("Dataset details","数据集详情")}</summary>
+        <dl className="dataset-facts">
+          <div><dt>{t("Source features","源矩阵特征")}</dt><dd>{counts(dataset.dimensions)}</dd></div>
+          <div><dt>{t("Browsable features","可浏览特征")}</dt><dd>{counts(dataset.coverage)}</dd></div>
+          {dataset.local&&<div><dt>{t("Import status","导入状态")}</dt><dd>{t("Registered locally","已在本地注册")}</dd></div>}
+        </dl>
+      </details>
+      <div className="dataset-references">
+        {dataset.source&&<a href={dataset.source}>{dataset.credit} <ArrowUpRight size={12}/></a>}
+        {dataset.paper&&<a href={dataset.paper}>{dataset.citation??"Long et al. (2024)"} <ArrowUpRight size={12}/></a>}
+        {dataset.license&&<a href={dataset.license}>CC BY 4.0 <ArrowUpRight size={12}/></a>}
+        {dataset.local&&<><span>{t("User-supplied H5AD","用户提供的 H5AD")}</span>
+          <button type="button" className="text-link" onClick={retire} disabled={retiring}>{t("Archive local dataset","归档本地数据集")}</button></>}
+      </div>
+      {error&&<p className="import-error" role="alert">{error}</p>}
     </div>
   </article>;
 }
 
 export function Datasets({highlight}:{highlight?:DatasetId}) {
   const t=useText();
+  const datasets=useDatasets();
+  const [importing,setImporting]=useState(false);
+  const [query,setQuery]=useState(""), [species,setSpecies]=useState(""), [modality,setModality]=useState("");
+  const speciesOptions=new Map(datasets.map(entry=>[entry.species[0],t(...entry.species)]));
+  const modalityOptions=new Map(datasets.flatMap(entry=>entry.modalities.map(id=>[id,t(...entry.description[id].name)] as const)));
+  const term=query.trim().toLowerCase();
+  const visible=datasets.filter(dataset=>
+    (!species||dataset.species[0]===species)&&(!modality||dataset.modalities.includes(modality))&&
+    [dataset.name,dataset.tissue,dataset.assay,dataset.modalities].flat().join(" ").toLowerCase().includes(term));
   useEffect(()=>{
     if(highlight) document.getElementById("dataset-"+highlight)?.scrollIntoView({block:"nearest"});
   },[highlight]);
   return <><main className="container inner-page">
     <div className="kicker"><Database size={15}/>{t("DATASETS","数据集")}</div>
-    <h1>{t("Tissue collections","组织数据集")}</h1>
-    <p className="lede">{t("Explore paired RNA and antibody measurements across tissue sections.","探索不同组织切片上的 RNA 与抗体配对测量。")}</p>
-    <section className="dataset-catalog">{datasets.map(dataset=><DatasetCard key={dataset.id} dataset={dataset}/>)}</section>
+    <div className="catalog-heading"><h1>{t("Tissue collections","组织数据集")}</h1>
+      <button className="btn primary" onClick={()=>setImporting(true)}><FileUp size={16}/> {t("Import dataset","导入数据集")}</button></div>
+    <p className="lede">{t("Explore spatial molecular measurements across tissue sections.","探索不同组织切片的空间分子测量。")}</p>
+    <div className="dataset-filters">
+      <label><span>{t("Search datasets","搜索数据集")}</span><input type="search" value={query} className="select-feature"
+        onChange={event=>setQuery(event.target.value)} placeholder={t("Name, tissue, or assay","名称、组织或技术")}/></label>
+      <label><span>{t("Species","物种")}</span><select className="select-feature" value={species} onChange={event=>setSpecies(event.target.value)}>
+        <option value="">{t("All species","全部物种")}</option>
+        {[...speciesOptions].map(([id,label])=><option key={id} value={id}>{label}</option>)}
+      </select></label>
+      <label><span>{t("Modality","模态")}</span><select className="select-feature" value={modality} onChange={event=>setModality(event.target.value)}>
+        <option value="">{t("All modalities","全部模态")}</option>
+        {[...modalityOptions].map(([id,label])=><option key={id} value={id}>{label}</option>)}
+      </select></label>
+    </div>
+    {visible.length?([false,true] as const).map(local=>{
+      const entries=visible.filter(dataset=>Boolean(dataset.local)===local);
+      const label=local?t("Local imports","本地导入"):t("Built-in datasets","内置数据集");
+      return entries.length>0&&<section className="catalog-group" aria-label={label} key={String(local)}><h2>{label}</h2>
+        <div className="dataset-catalog">{entries.map(dataset=><DatasetCard key={dataset.id} dataset={dataset}/>)}</div></section>;
+    }):<p role="status">{t("No datasets match these filters.","没有符合条件的数据集。")}</p>}
+    {importing&&<DatasetImport onClose={()=>setImporting(false)}/>}
   </main><Foot/></>;
 }
 
@@ -186,15 +237,15 @@ export function Methods() {
     [
       t("Spatial measurements", "空间测量"),
       t(
-        "A spatial spot is a measured location on a tissue section. Its barcode identifies a row of the expression matrix. RNA and antibody features occupy separate matrices, allowing both measurements to be inspected at the same location. A spot may contain several cells.",
-        "空间位点是组织切片上的测量位置，条形码标识表达矩阵的一行。RNA 与抗体特征分属两个矩阵，因此可以在同一位置查看两种测量。一个位点可能涵盖多个细胞。",
+        "A spatial spot is a measured location on a tissue section. Its barcode identifies a row within each paired assay. Features can be genes, antibodies, chromatin accessibility peaks, or histone modification peaks. A spot may contain several cells.",
+        "空间位点是组织切片上的测量位置，条形码标识每种配对测量矩阵中的一行。特征可以是基因、抗体、染色质可及性峰或组蛋白修饰峰。一个位点可能涵盖多个细胞。",
       ),
     ],
     [
       t("Pairing & coordinates", "配对与坐标"),
       t(
-        "Unique location IDs link RNA and protein. Lymph node and spleen grids agree exactly. For thymus, ID-linked coordinates agree after a constant origin translation. The canvas uses the same scale on both axes. Source coordinates have no verified physical unit.",
-        "按唯一位点 ID 配对 RNA 和蛋白质。淋巴结与脾脏两模态坐标完全一致；胸腺采用与 ID 对应的坐标，两模态对齐坐标原点后完全一致。画布两轴等比，源坐标的物理单位未经核实。",
+        "Unique location IDs link assays and spatial coordinates. The brain files provide a separate barcode-indexed coordinate table. The thymus uses a verified constant origin shift. The canvas preserves aspect ratio and displays coordinates in source units.",
+        "按唯一位点 ID 连接各组学与坐标。脑切片使用独立的条形码坐标表。胸腺使用经核实的固定原点偏移。画布保持纵横比，坐标以源文件单位显示。",
       ),
     ],
     [
@@ -207,22 +258,22 @@ export function Methods() {
     [
       t("Graphs & integration", "图与多模态整合"),
       t(
-        "Spatial KNN connects nearby positions. Feature KNN uses balanced PCA scores. Fixed-weight fusion scales each block by the square root of its weight, after equalizing the blocks' average squared norm. Cluster colors indicate local labels. Compare reports agreement between predictions.",
-        "空间 KNN 连接坐标邻近的位点。特征 KNN 使用尺度平衡后的 PCA 分数。固定权重融合先平衡两块的平均平方范数，再乘以各自权重的平方根。聚类颜色仅表示各结果的本地标签，比较模块展示预测结果之间的一致性。",
+        "Spatial KNN connects nearby positions. Feature KNN uses the balanced representation produced for each assay. Fixed-weight fusion scales each block by the square root of its weight after equalizing average squared norms. Compare reports agreement between predictions.",
+        "空间 KNN 连接坐标邻近的位点。特征 KNN 使用各组学降维后经尺度平衡的表示。固定权重融合平衡每个模态的平均平方范数，再乘以各自权重的平方根。比较模块展示预测结果之间的一致性。",
       ),
     ],
     [
       t("Guided analysis", "引导式分析"),
       t(
-        "Version 0.3 connects three paired slices to full-matrix preprocessing, PCA, KNN graphs, K-means, spectral clustering, fixed-weight fusion, UMAP, and comparison. Open Guided analysis in the workspace to follow these steps.",
-        "v0.3 使用三套配对切片的完整矩阵，支持预处理、PCA、KNN 图、K-means、谱聚类、固定权重融合、UMAP 和结果比较。可在工作台的引导式分析中按步骤操作。",
+        "Guided analysis connects full-matrix preprocessing and modality-specific reduction to KNN, clustering, fixed-weight fusion, UMAP, and comparison.",
+        "引导式分析从完整矩阵的预处理和组学专属降维开始，依次进入 KNN、聚类、固定权重融合、UMAP 和结果比较。",
       ),
     ],
     [
       t("References", "参考文献"),
       t(
-        "PRAGA provides the lymph node slice. SpatialGlue provides the mouse spleen and thymus slices. Verified reference labels are unavailable in the selected files.",
-        "淋巴结切片来自 PRAGA 发布包，脾脏与胸腺切片来自 SpatialGlue 发布包。所用文件未提供可核验的参考标签映射。",
+        "The collection uses releases from PRAGA, SpatialGlue, and mTopic. The brain slices come from Zhang et al. (2023). Verified spot-level reference labels are unavailable in the selected files.",
+        "数据集来自 PRAGA、SpatialGlue 和 mTopic 发布包。脑组织切片来自 Zhang 等人（2023）的研究。所用文件未提供可核验的逐位点参考标签。",
       ),
     ],
   ];
@@ -271,6 +322,8 @@ export function Methods() {
                     <a href={paper}>Long et al. (2024), Nature Methods ↗</a>
                     <a href={datasets[0].source}>Huang (2024), Dataset for PRAGA ↗</a>
                     <a href={datasets[1].source}>Long (2023), Dataset for SpatialGlue ↗</a>
+                    <a href="https://doi.org/10.5281/zenodo.15471869">Rutkowski et al. (2025), mTopic data ↗</a>
+                    <a href="https://doi.org/10.1038/s41586-023-05795-1">Zhang et al. (2023), Nature ↗</a>
                     <a href="https://github.com/Xubin-s-Lab/PRAGA">
                       PRAGA · GitHub ↗
                     </a>

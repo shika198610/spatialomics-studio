@@ -1,6 +1,8 @@
-"""Fetch the three registered slices from the published ZIPs via HTTP ranges."""
+"""Fetch registered full input matrices from their pinned public releases."""
 from pathlib import Path
+import hashlib
 import io
+import json
 import os
 import re
 import subprocess
@@ -70,10 +72,43 @@ MOUSE = {"spleen": "Dataset1_Mouse_Spleen1", "thymus": "Dataset3_Mouse_Thymus1"}
 GLUE = "https://zenodo.org/records/10362607/files/Data_SpatialGlue.zip"
 
 
+def distributed_sources():
+    registry = ROOT.parents[1] / "src/dataset-registry.json"
+    entries = json.loads(registry.read_text(encoding="utf8"))["datasets"]
+    return {key: entry for key, entry in entries.items() if "distribution" in entry}
+
+
+def fetch_source(entry):
+    release = entry["distribution"]
+    descriptor = entry["modalities"][0]
+    target = ROOT / descriptor["matrix_file"]
+    target.parent.mkdir(parents=True, exist_ok=True)
+
+    def verified(path):
+        if not path.is_file() or path.stat().st_size != release["bytes"]:
+            return False
+        with path.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest() == descriptor["sha256"]
+
+    if not verified(target):
+        part = target.with_suffix(".download")
+        if not verified(part):
+            if part.exists() and part.stat().st_size >= release["bytes"]:
+                part.unlink()
+            url = f"https://zenodo.org/records/{release['record']}/files/{release['name']}?download=1"
+            subprocess.run(["curl", "-fsSL", "--retry", "2", "--max-time", "540", "--continue-at", "-",
+                            "-o", str(part), url], check=True)
+        if not verified(part):
+            raise ValueError(f"Source checksum mismatch: {release['name']}")
+        os.replace(part, target)
+    print(f"{release['name']}: verified {release['bytes']:,} bytes", flush=True)
+
+
 def main():
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("dataset", nargs="?", default="all", choices=["all", "hln", *MOUSE])
+    distributed = distributed_sources()
+    parser.add_argument("dataset", nargs="?", default="all", choices=["all", "hln", *MOUSE, *distributed])
     args = parser.parse_args()
     if args.dataset in ("all", "hln"):
         names = ["README.txt", "HLN/adata_ADT.h5ad", "HLN/adata_RNA.h5ad", "HLN/GT_labels.txt"]
@@ -85,6 +120,9 @@ def main():
     }
     if mouse:
         extract(GLUE, mouse)
+    for key, entry in distributed.items():
+        if args.dataset in ("all", key):
+            fetch_source(entry)
 
 
 if __name__ == "__main__":

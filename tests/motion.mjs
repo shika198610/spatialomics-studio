@@ -177,7 +177,7 @@ if (recording) {
     await link("Datasets").hover();
     await hold(500);
     await link("Datasets").click();
-    await demo.locator(".dataset-card canvas").first().waitFor();
+    await demo.locator(".dataset-card img").first().waitFor();
     await hold(1050);
     await link("Home").click();
     await hold(650);

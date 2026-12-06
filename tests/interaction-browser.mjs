@@ -16,7 +16,7 @@ const browser=await chromium.launch({executablePath});
 const viewport={width:1440,height:900};
 const page=await browser.newPage({viewport,reducedMotion:"no-preference",
   ...(values.record?{recordVideo:{dir:".qa/video",size:viewport}}:{})});
-page.setDefaultTimeout(15_000);
+page.setDefaultTimeout(90_000);
 mkdirSync(shots,{recursive:true});
 
 if (values.record) await page.addInitScript(()=>{

@@ -61,5 +61,68 @@
         20470
       ]
     ]
+  },
+  "brain-atac": {
+    "count": 9215,
+    "dimensions": {
+      "RNA": 22803,
+      "ATAC": 70152
+    },
+    "coverage": {
+      "RNA": 48,
+      "ATAC": 48
+    },
+    "bounds": [
+      [
+        -99,
+        -98
+      ],
+      [
+        0,
+        -1
+      ]
+    ]
+  },
+  "brain-h3k27ac": {
+    "count": 9370,
+    "dimensions": {
+      "RNA": 23342,
+      "H3K27ac": 49615
+    },
+    "coverage": {
+      "RNA": 48,
+      "H3K27ac": 48
+    },
+    "bounds": [
+      [
+        -99,
+        -98
+      ],
+      [
+        0,
+        -1
+      ]
+    ]
+  },
+  "brain-h3k4me3": {
+    "count": 9548,
+    "dimensions": {
+      "RNA": 22683,
+      "H3K4me3": 46285
+    },
+    "coverage": {
+      "RNA": 48,
+      "H3K4me3": 48
+    },
+    "bounds": [
+      [
+        -99,
+        -98
+      ],
+      [
+        0,
+        -1
+      ]
+    ]
   }
 }

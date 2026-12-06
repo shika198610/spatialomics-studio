@@ -8,6 +8,7 @@ import { AnalysisPlot, ClusterLegend, ClusterPlot, DifferenceStats, GraphPlot, G
 import { Field, ModelFields, RunControl, Weight, equalWeights, percent } from "./AnalysisControls";
 import { NumericParameter } from "./NumericParameter";
 import { OverlapTable, PaletteControl, useCompareColors, type PaletteMode } from "./CompareColors";
+import { TaskFeedback, useElapsed } from "./TaskFeedback";
 import {
   request, useAnalysisHealth, useAutomaticCalculation, useCalculation, type ClusterResult, type Comparison,
   type Config, type GraphResult, type GraphType, type Model, type PrepSummary, type WorkspaceMode,
@@ -72,16 +73,19 @@ export function AnalysisWorkspace({mode, dataset, data, size, setSize, right, se
   const offline=health!=="ready";
   const prep=useCalculation<PrepSummary>();
   const graphs=useAutomaticCalculation(JSON.stringify(graphParams),active==="graph"&&!offline&&!editing,90,
-    signal=>Promise.all(graphParams.map(params=>request<GraphResult>("graph",signal,params,data))));
+    (signal,progress)=>Promise.all(graphParams.map(params=>request<GraphResult>("graph",signal,params,data,progress))));
   const clusters=useAutomaticCalculation(JSON.stringify(clusteringParams),active==="clustering"&&!offline&&!editing,220,
-    signal=>request<ClusterResult>("clustering",signal,clusteringParams,data));
+    (signal,progress)=>request<ClusterResult>("clustering",signal,clusteringParams,data,progress));
   const compare=useAutomaticCalculation(JSON.stringify(compareParams),active==="compare"&&!offline&&!editing,220,
-    signal=>request<Comparison>("compare",signal,compareParams,data));
+    (signal,progress)=>request<Comparison>("compare",signal,compareParams,data,progress));
   const graphResults=graphs.result?.value, clusterResult=clusters.result?.value, compareResult=compare.result?.value;
   const {reference:colorReference,alignments}=useCompareColors(compareResult,paletteMode,reference);
   useEffect(()=>setHighlight(null),[clusterResult]);
   useEffect(()=>{setComparisonHighlights({});setPreview(null);},[compareResult]);
   useEffect(()=>{setEditing(false);setPreview(null);},[active]);
+  const activeCalculation=active==="graph"?graphs:active==="compare"?compare:active==="clustering"?clusters:undefined;
+  const activity=active==="preprocess"?prep:activeCalculation;
+  const activeElapsed=useElapsed(activity?.started??null);
   if (active==="explore") return null;
   const props={dataset,data,selected,onSelect:setSelected,view,onView,size,opacity:pointOpacity/100};
 
@@ -153,21 +157,25 @@ export function AnalysisWorkspace({mode, dataset, data, size, setSize, right, se
   </>;
 
   const preprocessing=<>
-    <p>{t("Preprocess the full H5AD matrices and inspect the retained features and PCA dimensions.",
-      "预处理完整 H5AD 矩阵，并查看保留的特征与 PCA 维度。")}</p>
+    <p>{t("Inspect the retained features and reduction used for each full source matrix.",
+      "查看每种完整源矩阵保留的特征及其降维方法。")}</p>
     <RunControl label={t("Prepare full matrices","准备完整矩阵")} disabled={offline}
       started={prep.started} error={prep.error} stale={false}
       time={prep.result?.value.compute_ms} cached={prep.result?.value.cached}
-      run={()=>prep.run(dataset.id,signal=>request<PrepSummary>("preprocess",signal,{dataset:dataset.id},data))}/>
+      run={()=>prep.run(dataset.id,(signal,progress)=>request<PrepSummary>("preprocess",signal,{dataset:dataset.id},data,progress))}/>
     {prep.result&&dataset.modalities.map(m=>{
       const item=prep.result!.value.modalities[m];
-      const method = item.method==="clr_zscore" ? t("Per-position CLR, feature z-score","逐位点 CLR、按特征标准化")
+      const method = item.method==="peak_tfidf_lsi" ? t("Sparse peak TF-IDF and LSI","稀疏峰 TF-IDF 与 LSI")
+        : item.method==="histone_depth_log_peak_svd" ? t("CUT&Tag depth scaling, log1p, variance, sparse SVD","CUT&Tag 深度归一、log1p、方差筛选、稀疏 SVD")
+        : item.method==="clr_zscore" ? t("Per-position CLR, feature z-score","逐位点 CLR、按特征标准化")
         : item.method==="published_x_zscore" ? t("Published X, feature z-score","发布 X、按特征标准化")
           : t("Total scaling, log1p, variance filter, z-score","总量归一、log1p、方差筛选、标准化");
       return <div className="prep-modality" key={m}><b>{name(m)}</b><small>{method}</small>
         <Statistic label={t("Retained / source","保留 / 源特征")} value={item.selected_features+" / "+item.source_features.toLocaleString()}/>
-        <Statistic label={t("PCA dimensions","PCA 维度")} value={item.components}/>
+        <Statistic label={(item.reduction??"PCA")+t(" dimensions"," 维度")} value={item.components}/>
         <Statistic label={t("Explained variance","解释方差")} value={(item.explained_fraction*100).toFixed(1)+"%"}/>
+        {item.first_component_depth_pearson!=null&&<Statistic label={t("LSI 1 · depth r","LSI 1 · 深度 r")}
+          value={item.first_component_depth_pearson.toFixed(3)+" · "+(item.dropped_first_component?t("excluded","剔除"):t("retained","保留"))}/>}
       </div>;
     })}
   </>;
@@ -203,7 +211,7 @@ export function AnalysisWorkspace({mode, dataset, data, size, setSize, right, se
     canvases=<AnalysisPlot {...props} layer={emptyLayer} title={t("Spatial positions","空间位点")}
       subtitle={t(...dataset.name)}
       footer={active==="dataset"||active==="preprocess"
-        ? t("Verified paired positions","已验证配对位点")
+        ? dataset.modalities.length>1?t("Verified paired positions","已验证配对位点"):t("Verified positions","已验证位点")
         : t("Results appear when analysis is ready","分析完成后显示结果")}/>;
   }
 
@@ -212,7 +220,6 @@ export function AnalysisWorkspace({mode, dataset, data, size, setSize, right, se
   const title=guided?steps[step]:labels[mode];
   const nextAllowed=step===0 || (step===1&&!!prep.result) || (step===2&&!!graphs.result&&!graphs.stale) || (step===3&&!!clusters.result&&!clusters.stale);
   const selectedId=selected===null?null:data.spots[selected][0];
-  const activeCalculation=active==="graph"?graphs:active==="compare"?compare:active==="clustering"?clusters:undefined;
 
   function weightDescription(values: Record<string,number>) {
     return dataset.modalities.map(m=>name(m)+" "+percent(values[m])).join(" / ");
@@ -226,16 +233,44 @@ export function AnalysisWorkspace({mode, dataset, data, size, setSize, right, se
     </div>;
   }
 
+  function describeConfig(config: Record<string,unknown>) {
+    const parts=[];
+    if (typeof config.modality==="string") parts.push(name(config.modality));
+    if (Array.isArray(config.views)) parts.push(config.views.map(name).join(" / "));
+    if (config.algorithm==="kmeans"||config.algorithm==="spectral")
+      parts.push(config.algorithm==="kmeans"?"K-means":t("Spectral","谱聚类"));
+    if (typeof config.clusters==="number") parts.push(config.clusters+t(" clusters"," 簇"));
+    if (typeof config.k==="number"&&(config.algorithm===undefined||config.algorithm==="spectral")) parts.push("K="+config.k);
+    if (typeof config.seed==="number") parts.push(t("seed ","种子 ")+config.seed);
+    if (config.weights) parts.push(weightDescription(config.weights as Record<string,number>));
+    return parts.join(" · ");
+  }
+
+  const priorSummary=active==="graph"?graphResults?.map(result=>describeConfig(result.configuration)).join(" / ")
+    :active==="clustering"&&clusterResult?describeConfig({...clusterResult.configuration})
+      :active==="compare"&&compareResult?describeConfig(compareResult.configuration as unknown as Record<string,unknown>):undefined;
+  const requestedSummary=active==="graph"?graphParams.map(describeConfig).join(" / ")
+    :active==="clustering"?describeConfig(clusteringParams):active==="compare"?describeConfig(compareParams):undefined;
+
   return <>
     <div className="canvas-column analysis-canvas">
       <div className="canvas-title"><div><div className="kicker">
         {guided?<BookOpen size={13}/>:<Network size={13}/>}
         {guided ? t("GUIDED ANALYSIS","引导式分析") : t("SCIENTIFIC ANALYSIS","科学分析")}
       </div><h1>{title}</h1></div>
+        <div className="analysis-title-actions">
+          {activity&&activity.started!==null&&<div className="analysis-progress">
+            <TaskFeedback elapsed={activeElapsed} task={activity.task} compact
+              label={activity.task?undefined:t("Requesting local calculation","正在请求本地计算")}/>
+            {requestedSummary&&<div className="config-trace">
+              {activeCalculation?.stale&&priorSummary&&<span>{t("Showing","当前显示")} · {priorSummary}</span>}
+              <span>{t("Requested","请求参数")} · {requestedSummary}</span>
+            </div>}
+          </div>}
         <button className="icon-btn" aria-label={t("Toggle inspector","折叠或展开检查器")}
           aria-expanded={right} aria-controls="workspace-inspector" onClick={()=>setRight(!right)}>
           {right?<PanelRightClose size={17}/>:<PanelRightOpen size={17}/>}
-        </button></div>
+        </button></div></div>
       {health==="offline"&&<div className="analysis-offline" role="status">
         {t("Analysis offline · Expression exploration is available.","分析离线 · 表达探索仍可使用。")}
         <button className="text-link" onClick={retry}>{t("Retry connection","重试连接")}</button>
@@ -276,9 +311,9 @@ export function AnalysisWorkspace({mode, dataset, data, size, setSize, right, se
           {active==="graph"?graphFields:active==="clustering"?clusterFields:active==="compare"?compareFields:active==="preprocess"
             ?preprocessing:<>
               <p>{t("Choose a slice in the workspace toolbar.","在工作台工具栏选择切片。")}</p>
-              <Statistic label={t("Paired positions","配对位点")} value={dataset.count.toLocaleString()}/>
+              <Statistic label={dataset.modalities.length>1?t("Paired positions","配对位点"):t("Measured positions","测量位点")} value={dataset.count.toLocaleString()}/>
               {dataset.modalities.map(m=><Statistic key={m} label={name(m)+" · "+t("source features","源特征")} value={dataset.dimensions[m].toLocaleString()}/>)}
-              <a className="text-link" href={dataset.source}>{t("Dataset release","数据发布页")}</a>
+              {dataset.source&&<a className="text-link" href={dataset.source}>{t("Dataset release","数据发布页")}</a>}
             </>}
         </section>
         {active==="graph"&&difference&&visibleGraphs?.length===2&&selected!==null&&

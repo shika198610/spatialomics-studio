@@ -15,3 +15,11 @@ License: Creative Commons Attribution 4.0 International. https://creativecommons
 
 Changes: selected 64 RNA and all antibody features per slice and retained all paired positions. Joined on location IDs, exported X, and documented the coordinate origin correction for Thymus1. The homepage video and frame are visualizations of Cd74 expression in Spleen1.
 
+Mouse Brain P22 RNA–ATAC, RNA–H3K27ac and RNA–H3K4me3 browser panels
+
+Data: Rutkowski, P., Ochocka, N., Panas, D., and Tabaka, M. (2025). mTopic - Supplementary h5mu data, v2. Zenodo. https://doi.org/10.5281/zenodo.15471869
+Original study: Zhang, D., Deng, Y. et al. (2023). Spatial epigenome–transcriptome co-profiling of mammalian tissues. Nature. https://doi.org/10.1038/s41586-023-05795-1
+Data license: Creative Commons Attribution 4.0 International. https://creativecommons.org/licenses/by/4.0/
+
+Changes: exported 48 representative features per modality and all paired positions in the selected files. Joined the released coordinate table by unique barcode and retained genomic interval names and published matrix values. The three panels represent independent tissue sections.
+

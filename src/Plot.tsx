@@ -3,24 +3,13 @@ import { Maximize, Minus, Plus } from "lucide-react";
 import { createPlotMotion, type GraphLayer } from "./plotMotion";
 import type { Modality, Slice } from "./data";
 import { useText } from "./i18n";
+import anchors from "./viridis.json";
 
 export type View = { x: number; y: number; k: number };
 export const origin: View = { x: 0, y: 0, k: 1 };
 export type DisplayScale = "linear" | "log";
 const displayValue = (x: number, mode: DisplayScale) =>
   mode === "log" ? Math.log1p(x) : x;
-const anchors = [
-  "440154",
-  "482878",
-  "3e4989",
-  "31688e",
-  "26828e",
-  "1f9e89",
-  "35b779",
-  "6ece58",
-  "b5de2b",
-  "fde725",
-];
 export const ramp =
   "linear-gradient(to right," + anchors.map((c) => "#" + c).join(",") + ")";
 const colors = Array.from({ length: 256 }, (_, i) => {

@@ -1,0 +1,50 @@
+{
+  "hln": {
+    "modality": "RNA",
+    "feature": "MS4A1",
+    "scale": "log",
+    "min": 0.0,
+    "max": 3.49651,
+    "file": "previews/hln.png"
+  },
+  "spleen": {
+    "modality": "RNA",
+    "feature": "Cd74",
+    "scale": "log",
+    "min": 0.0,
+    "max": 3.82864,
+    "file": "previews/spleen.png"
+  },
+  "thymus": {
+    "modality": "RNA",
+    "feature": "Cd3d",
+    "scale": "log",
+    "min": 0.0,
+    "max": 1.94591,
+    "file": "previews/thymus.png"
+  },
+  "brain-atac": {
+    "modality": "ATAC",
+    "feature": "chr13-9011625-9011926",
+    "scale": "linear",
+    "min": 0.0,
+    "max": 4.0,
+    "file": "previews/brain-atac.png"
+  },
+  "brain-h3k27ac": {
+    "modality": "H3K27ac",
+    "feature": "chr14-21831114-21831415",
+    "scale": "linear",
+    "min": 0.0,
+    "max": 4.0,
+    "file": "previews/brain-h3k27ac.png"
+  },
+  "brain-h3k4me3": {
+    "modality": "H3K4me3",
+    "feature": "chr11-93885604-93885905",
+    "scale": "linear",
+    "min": 0.0,
+    "max": 4.0,
+    "file": "previews/brain-h3k4me3.png"
+  }
+}

@@ -33,17 +33,21 @@ def file_stamp(path):
         return ()
 
 
-def source_key(dataset, root=RAW):
+def browse_path(dataset, root):
     entry = spec(dataset)
+    return (root if entry.get("local") else PUBLIC) / entry["browse_file"]
+
+
+def source_key(dataset, root=RAW):
     versions = tuple((m, item["sha256"], file_stamp(root / item["matrix_file"]))
                      for m, item in modalities(dataset).items())
-    return DatasetKey(dataset, root, versions, file_stamp(PUBLIC / entry["browse_file"]))
+    return DatasetKey(dataset, root, versions, file_stamp(browse_path(dataset, root)))
 
 
 @lru_cache(maxsize=8)
 def positions(key):
     try:
-        payload = json.loads((PUBLIC / spec(key.dataset)["browse_file"]).read_text(encoding="utf8"))
+        payload = json.loads(browse_path(key.dataset, key.root).read_text(encoding="utf8"))
         ids, xs, ys = zip(*payload["spots"])
         xy = np.column_stack((xs, ys))
         if (len(set(ids)) != len(ids) or not all(ids) or not np.isfinite(xy).all()
@@ -74,7 +78,7 @@ def modality_spec(dataset, modality):
     return entry
 
 
-@lru_cache(maxsize=12)
+@lru_cache(maxsize=4)
 def load_modality(key, modality):
     descriptor = modality_spec(key.dataset, modality)
     adapter = adapter_for(descriptor["type"])

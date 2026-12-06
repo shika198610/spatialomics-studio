@@ -13,3 +13,5 @@ React Bits 主仓库声明 MIT + Commons Clause。上述版本仅用于设计审
 
 Phase 1 依赖版本保留在 [package-lock.json](package-lock.json)。视频编码使用 FFmpeg，仅在开发录制过程中使用。数据和含组织表达的衍生媒体遵循发布记录的归属要求。[数据署名](public/data/ATTRIBUTION.txt) · [项目许可](LICENSE)
 
+Phase 2C.1 本地分发 Fontsource 的 Inter Variable 5.2.8 与 Noto Sans SC Variable 5.3.0 WOFF2，均采用 SIL Open Font License 1.1。[Inter 来源](https://fontsource.org/fonts/inter) · [Noto Sans SC 来源](https://fontsource.org/fonts/noto-sans-sc) · [Inter 许可证](public/licenses/Inter-OFL.txt) · [Noto Sans SC 许可证](public/licenses/Noto-Sans-SC-OFL.txt)
+

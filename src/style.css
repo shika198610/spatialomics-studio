@@ -25,15 +25,18 @@
   --motion-stagger: 35ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
-  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  font-family:
-    Inter,
+  --code: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --mono: var(--code);
+  --ui:
+    "Inter Variable",
+    "Noto Sans SC Variable",
     -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
     "Microsoft YaHei",
     Arial,
     sans-serif;
+  font-family: var(--ui);
   color: var(--text);
   background: var(--bg);
   font-synthesis: none;
@@ -1633,22 +1636,49 @@ output {
   display: grid;
   grid-template-columns: repeat(3,minmax(0,1fr));
   gap: 24px;
-  margin-top: 34px;
 }
 .dataset-card {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  padding-bottom: 15px;
-  border-bottom: 1px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
   scroll-margin: 24px;
+  transition: transform var(--motion-layout) var(--ease-out), border-color var(--motion-layout) var(--ease-out),
+    box-shadow var(--motion-layout) var(--ease-out);
 }
-.dataset-card h2 { font-size: clamp(23px,2.1vw,34px); margin-top: 19px; }
-.dataset-subtitle { margin-top: 8px; color: var(--muted); font-size: 13px; }
-.catalog-preview { min-height: 302px; border-radius: 10px; background: var(--surface); }
-.catalog-preview .instrument-stage, .catalog-preview .slice-status { height: 199px; }
-.catalog-preview .instrument-foot, .catalog-preview .instrument-head { padding-inline: 10px; }
-.catalog-preview .instrument-foot .inline { font-size: 10px; }
-.catalog-preview .legend i { width: 49px; }
-.dataset-facts { margin: 19px 0; }
+.catalog-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+.catalog-group { margin: 31px 0 38px; }
+.catalog-group > h2 { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+.dataset-card-main { display: flex; flex: 1; flex-direction: column; border-radius: 9px; min-width: 0; }
+.dataset-card-main:focus-visible { z-index: 1; outline-offset: -2px; }
+.dataset-card-body { display: flex; flex: 1; flex-direction: column; gap: 9px; padding: 14px 16px; min-width: 0; }
+.dataset-card h2 { font-size: clamp(17px,1.65vw,24px); font-weight: 600; margin: 0; line-height: 1.28; overflow-wrap: anywhere;
+  transition: color var(--motion-layout) var(--ease-out); }
+.dataset-subtitle,.preview-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.preview-note { font-size: 11px; }
+.dataset-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 22px 0 0; }
+.dataset-filters label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+.dataset-filters label:first-child { flex: 1 1 240px; max-width: 360px; }
+.dataset-filters .select-feature { min-width: 125px; margin: 0; }
+.catalog-preview { display: grid; place-items: center; aspect-ratio: 16 / 9; position: relative; overflow: hidden; margin: 0;
+  border-radius: 9px 9px 0 0; background: #f6f8f9; border-bottom: 1px solid var(--border); }
+.catalog-preview img { display: block; width: 100%; height: 100%; object-fit: contain; transition: transform var(--motion-layout) var(--ease-out); }
+.catalog-preview-action { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid var(--border); border-radius: 5px; background: var(--bg); color: var(--deep); padding: 5px 8px; font-size: 11px; font-weight: 550;
+  opacity: 0; transform: translateY(4px); transition: opacity var(--motion-layout) var(--ease-out), transform var(--motion-layout) var(--ease-out); }
+.preview-unavailable { color: var(--muted); font-size: 12px; }
+.dataset-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.dataset-tags span { padding: 3px 7px; border: 1px solid var(--border); border-radius: 4px; color: var(--text); background: var(--surface); font-size: 11px; }
+.dataset-card-action { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 7px;
+  margin-top: auto; padding-top: 5px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.dataset-card-action span:last-child { display: inline-flex; align-items: center; gap: 6px; color: var(--deep); font-weight: 550; }
+.dataset-card-action svg { transition: transform var(--motion-layout) var(--ease-out); }
+.dataset-card-footer { border-top: 1px solid var(--border); padding: 10px 16px 12px; font-size: 12px; }
+.dataset-card-footer summary { color: var(--muted); cursor: pointer; }
+.dataset-card-footer summary:hover { color: var(--deep); }
+.dataset-facts { margin: 8px 0; }
 .dataset-facts > div {
   display: flex;
   align-items: baseline;
@@ -1665,7 +1695,20 @@ output {
   flex-wrap: wrap;
   gap: 8px 12px;
   font-size: 11px;
-  margin-top: 13px;
+  margin-top: 8px;
+}
+.dataset-references .text-link { border: 0; padding: 0; background: transparent; font-size: inherit; cursor: pointer; }
+.dataset-card:focus-within { border-color: #b9cffb; }
+.dataset-card-main:focus-visible :is(h2,.catalog-preview-action) { color: var(--deep); opacity: 1; transform: none; }
+@media (hover: hover) {
+  .dataset-card:hover { transform: translateY(-4px); border-color: #b9cffb; box-shadow: 0 7px 21px #10111412; }
+  .dataset-card:hover .catalog-preview img { transform: scale(1.05); }
+  .dataset-card:hover .catalog-preview-action { opacity: 1; transform: none; }
+  .dataset-card:hover h2 { color: var(--deep); }
+  .dataset-card:hover .dataset-card-action svg { transform: translateX(3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dataset-card, .dataset-card img, .dataset-card-action svg, .catalog-preview-action { transform: none !important; }
 }
 .dataset-references a { display: inline-flex; align-items: center; gap: 3px; color: var(--deep); }
 .dataset-references a:hover { text-decoration: underline; }
@@ -1679,7 +1722,61 @@ output {
 }
 .work-breadcrumb { min-width: 0; }
 .work-breadcrumb select { min-width: 0; }
-.slice-status { display: grid; place-content: center; gap: 12px; padding: 20px; }
+.slice-status { flex: 1; display: grid; place-content: center; gap: 12px; padding: 20px; }
+.slice-progress { width: min(380px, 70vw); }
+.slice-progress h1 { font-size: clamp(21px,2vw,30px); line-height: 1.25; margin: 8px 0 17px; }
+.slice-progress .btn { margin-top: 8px; }
+.task-feedback { display: grid; gap: 7px; min-width: 0; color: var(--muted); }
+.task-label, .task-detail { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
+.task-label { color: var(--text); align-items: baseline; }
+.task-detail { flex-wrap: wrap; font-size: 11px; }
+.task-label time { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.task-track { height: 3px; overflow: hidden; border-radius: 3px; background: #dbe4f2; }
+.task-track span { display: block; height: 100%; border-radius: inherit; background: var(--blue); transition: width var(--motion-normal) var(--ease-out); }
+.task-track:not([aria-valuenow]) span { width: 33%; animation: task-progress 1.6s var(--ease-in-out) infinite alternate; }
+@keyframes task-progress { to { transform: translateX(203%); } }
+.analysis-title-actions { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.analysis-progress { width: clamp(140px,24vw,365px); min-width: 0; }
+.task-compact { gap: 4px; }
+.task-compact .task-label { font-size: 11px; }
+.config-trace { display: grid; color: var(--muted); font-size: 10px; line-height: 1.35; gap: 2px; margin-top: 5px; overflow-wrap: anywhere; }
+.config-trace span:last-child { color: var(--deep); }
+.import-dialog { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0;
+  color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 16px 60px #10111426; }
+.import-dialog::backdrop { background: #10111458; }
+.import-head { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center;
+  padding: 15px 20px; border-bottom: 1px solid var(--border); background: var(--bg); }
+.import-head h2 { margin: 0; font-size: 20px; font-weight: 600; }
+.import-dialog form { display: grid; gap: 16px; padding: 16px 20px; }
+.import-dialog form > p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.import-dialog fieldset { display: grid; gap: 12px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.file-drop { display: grid; justify-items: center; gap: 5px; position: relative; padding: 16px;
+  border: 1px dashed #b8bcc7; border-radius: 6px; background: var(--subtle); color: var(--deep); font-size: 13px; }
+.file-drop input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.file-drop:is(:hover,:focus-within,[data-hover]) { border-color: var(--blue); background: #eff6ff; }
+.file-drop small { color: var(--muted); }
+.import-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px 12px; }
+.import-grid label { display: grid; align-content: start; gap: 4px; font-size: 12px; min-width: 0; }
+.import-grid :is(input,select) { min-width: 0; width: 100%; padding: 6px 7px; color: var(--text); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 4px; font: inherit; }
+.import-file { display: grid; gap: 9px; border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-size: 12px; }
+.import-file > div:first-child, .import-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.import-file b { overflow-wrap: anywhere; }
+.import-file summary { color: var(--deep); cursor: pointer; }
+.import-file details[open] summary { margin-bottom: 9px; }
+.import-actions { justify-content: end; }
+.import-actions button:disabled { opacity: .55; cursor: default; }
+.import-error, .import-dialog form > .import-error { color: #a32329; }
+@media (max-width: 480px) { .import-grid { grid-template-columns: minmax(0,1fr); } }
+:root:lang(zh) { --mono: var(--ui); }
+:lang(zh) :is(h1,h2,h3,.kicker,.release,.canvas-title h1,.instrument-head,.layout-controls,.analysis-plot-caption) {
+  letter-spacing: normal; text-transform: none;
+}
+:lang(zh) .hero h1 { font-weight: 650; line-height: 1.2; letter-spacing: normal; }
+:lang(zh) .hero h1 em { font-weight: inherit; letter-spacing: normal; }
+:lang(zh) .canvas-title h1 { font-weight: 600; }
+:lang(zh) :is(.kicker,.release,.analysis-plot-caption,.plot-caption) { font-weight: 450; letter-spacing: normal; }
+.scientific-id, .spot-details strong, .tooltip b, .neighbor-detail ol li, .numeric-value input, .overlap-scroll td { font-family: var(--code); }
 .picker-pop input:focus-visible { outline-offset: 1px; }
 
 .btn:hover { transform: translateY(-1px); }
@@ -1720,8 +1817,7 @@ output {
 .catalog-row:active { background-color: #dbeafe73; }
 .catalog-icon,
 .catalog-row h3,
-.workflow h3,
-.dataset-card {
+.workflow h3 {
   transition: color var(--motion-fast) var(--ease-out),
     background-color var(--motion-normal) var(--ease-out),
     border-color var(--motion-normal) var(--ease-out);
@@ -1731,7 +1827,6 @@ output {
   border-color: #bfd3fb;
   background-color: #dbeafe73;
 }
-.dataset-card:is(:hover, :focus-within) { border-bottom-color: #bfd3fb; }
 .catalog-row > svg,
 .btn > svg,
 .text-link > svg {
