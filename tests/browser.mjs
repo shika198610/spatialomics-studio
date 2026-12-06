@@ -1,0 +1,230 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, mkdirSync } from "node:fs";
+
+const url = process.env.STUDIO_URL || "http://127.0.0.1:5173";
+const dataset = JSON.parse(readFileSync("public/data/hln.json", "utf8"));
+const executablePath =
+  process.env.BROWSER_PATH ||
+  [
+    "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  ].find(existsSync);
+const browser = await chromium.launch({ executablePath, headless: true });
+console.log("Browser", browser.version());
+const page = await browser.newPage({
+  viewport: { width: 1440, height: 900 },
+  deviceScaleFactor: 1,
+  reducedMotion: "reduce",
+});
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (m) => {
+  if (m.type() === "error") errors.push(m.text());
+});
+const btn = (n) => page.getByRole("button", { name: n, exact: true });
+const nav = (n) =>
+  page
+    .getByRole("navigation")
+    .getByRole("link", { name: n, exact: true })
+    .click();
+const canvas = page.locator("canvas").first();
+const shots = "docs/screenshots";
+mkdirSync(shots, { recursive: true });
+async function shot(name, fullPage = false) {
+  await page.mouse.move(1, 1);
+  await page.screenshot({
+    path: shots + "/" + name + ".png",
+    fullPage,
+    animations: "disabled",
+  });
+}
+async function pick(name) {
+  await btn("Choose feature").click();
+  await page.getByRole("textbox", { name: "Search features" }).fill(name);
+  await btn(name).click();
+}
+async function checkOverflow() {
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+    "Unexpected horizontal overflow",
+  );
+}
+try {
+  await page.goto(url);
+  await canvas.waitFor();
+  assert.equal(await page.locator("html").getAttribute("lang"), "en");
+  await shot("01-home-en");
+  await shot("02-home-full", true);
+  await btn("Protein").click();
+  assert.equal(await btn("Protein").getAttribute("aria-pressed"), "true");
+  await nav("Datasets");
+  await page.getByRole("heading", { name: "Slice details" }).waitFor();
+  await shot("03-datasets");
+  await page.getByRole("link", { name: "Open in workspace" }).click();
+  await page.getByRole("heading", { name: "Spatial expression" }).waitFor();
+  await shot("04-workspace");
+  await btn("Choose feature").click();
+  await page
+    .getByRole("textbox", { name: "Search features" })
+    .fill("not-a-feature");
+  await page.getByText("No matching features").waitFor();
+  await page.keyboard.press("Escape");
+  await pick("CD74");
+  assert.equal(await canvas.getAttribute("data-feature"), "CD74");
+  // Compute the expected screen position independently for one real barcode.
+  const box = await canvas.boundingBox(),
+    xs = dataset.spots.map((s) => s[1]),
+    ys = dataset.spots.map((s) => s[2]);
+  const minX = Math.min(...xs),
+    maxX = Math.max(...xs),
+    minY = Math.min(...ys),
+    maxY = Math.max(...ys);
+  const scale = Math.min(
+    (0.85 * box.width) / (maxX - minX + dataset.spacing),
+    (0.88 * box.height) / (maxY - minY + dataset.spacing),
+  );
+  const [barcode, x, y] = dataset.spots[0];
+  const atX = box.x + box.width / 2 + (x - (minX + maxX) / 2) * scale,
+    atY = box.y + box.height / 2 + (y - (minY + maxY) / 2) * scale;
+  await page.mouse.move(atX, atY);
+  await page.getByRole("status").filter({ hasText: barcode }).waitFor();
+  await page.mouse.click(atX, atY);
+  const details = page.locator(".spot-details");
+  assert.ok((await details.innerText()).includes(barcode));
+  assert.equal(
+    await details.locator(".property b").last().innerText(),
+    String(dataset.features.RNA.CD74[0]),
+  );
+  await page.mouse.wheel(0, -160);
+  await page.waitForFunction(
+    () => Number(document.querySelector("canvas").dataset.zoom) > 1,
+  );
+  const beforeDrag = await canvas.getAttribute("data-pan");
+  await page.mouse.down();
+  await page.mouse.move(atX + 28, atY + 15, { steps: 4 });
+  await page.mouse.up();
+  const pan = await canvas.getAttribute("data-pan");
+  assert.notEqual(pan, beforeDrag);
+  await btn("Reset view").click();
+  assert.equal(await canvas.getAttribute("data-pan"), "0,0");
+  assert.equal(await canvas.getAttribute("data-zoom"), "1");
+  await page.locator("#point-size").focus();
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.locator("output").innerText(), "1.1×");
+  await shot("05-rna");
+  await btn("Protein").click();
+  await pick("CD163");
+  assert.equal(
+    await details.locator(".property b").last().innerText(),
+    String(dataset.features.Protein.CD163[0]),
+  );
+  await page.locator("#color-transform").selectOption("log");
+  assert.match(await page.locator(".plot-footer").innerText(),/ln\(1\+X\)/);
+  await page.locator("#color-transform").selectOption("linear");
+  await shot("06-protein");
+  await btn("Multi-view").click();
+  assert.equal(await page.locator("canvas").count(), 2);
+  await btn("Zoom in").click();
+  assert.deepEqual(
+    await page
+      .locator("canvas")
+      .evaluateAll((cs) => cs.map((c) => c.dataset.zoom)),
+    ["1.25", "1.25"],
+  );
+  await btn("Reset view").click();
+  await shot("07-multiview");
+  for (const label of ["Toggle navigation", "Toggle inspector"]) {
+    await btn(label).click();
+    assert.equal(await btn(label).getAttribute("aria-expanded"), "false");
+    await btn(label).click();
+    assert.equal(await btn(label).getAttribute("aria-expanded"), "true");
+  }
+  await btn("切换到中文").click();
+  assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
+  assert.ok((await details.innerText()).includes(barcode));
+  assert.equal(await page.locator("output").innerText(), "1.1×");
+  assert.deepEqual(
+    await page
+      .locator("canvas")
+      .evaluateAll((cs) => cs.map((c) => c.dataset.feature)),
+    ["CD74", "CD163"],
+  );
+  await shot("08-workspace-zh");
+  await page.reload();
+  await btn("Switch to English").click();
+  await nav("Methods");
+  await page.getByRole("heading", { name: "Methods & workflow" }).waitFor();
+  await shot("09-methods", true);
+  for (const [width, height] of [
+    [1920, 1080],
+    [1366, 768],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const p of ["Home", "Datasets", "Methods", "Workspace"]) {
+      await nav(p);
+      await checkOverflow();
+    }
+  }
+  assert.deepEqual(errors, []);
+  console.log(
+    "PASS: navigation, data, feature search/selection, hover, source values, wheel, drag, reset, point size, paired zoom, panels, language, persisted locale, responsive widths, browser errors.",
+  );
+  // A structurally empty response must show a recoverable state.
+  await page.route("**/data/hln.json", (route) =>
+    route.fulfill({ json: { schema: 1, spots: [] } }),
+  );
+  await page.reload();
+  await btn("Retry").waitFor();
+  await page.unroute("**/data/hln.json");
+  await btn("Retry").click();
+  await canvas.waitFor();
+  console.log("PASS: empty slice and recovery.");
+  if (process.env.STUDIO_RECORD === "1") {
+    const viewport = { width: 1440, height: 900 };
+    const demo = await browser.newPage({
+      viewport, recordVideo: { dir: ".qa/video", size: viewport },
+    });
+    const video = demo.video();
+    const hold = () => demo.waitForTimeout(950);
+    const action = (name) => demo.getByRole("button", { name, exact: true }).click();
+    await demo.goto(url);
+    await demo.locator("canvas").waitFor();
+    await hold();
+    await demo.getByRole("link", { name: "Explore datasets" }).click();
+    await hold();
+    await demo.getByRole("link", { name: "Open in workspace" }).click();
+    await hold();
+    await action("Choose feature");
+    await demo.getByRole("textbox", { name: "Search features" }).pressSequentially("CD74", { delay: 160 });
+    await hold();
+    await action("CD74");
+    await hold();
+    await demo.mouse.click(atX, atY);
+    await hold();
+    await demo.mouse.wheel(0,-280);
+    await hold();
+    await demo.mouse.down();
+    await demo.mouse.move(atX+65,atY-45,{steps:12});
+    await demo.mouse.up();
+    await hold();
+    await action("Reset view");
+    await action("Protein");
+    await hold();
+    await action("Multi-view");
+    await hold();
+    await action("切换到中文");
+    await hold();
+    await demo.close();
+    await video.saveAs(shots+"/exploration.webm");
+    console.log("Recorded exploration.webm");
+  }
+} finally {
+  await browser.close();
+}

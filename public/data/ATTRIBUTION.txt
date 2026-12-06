@@ -1,0 +1,8 @@
+Human Lymph Node (HLN) browser panel for SpatialOmics Studio v0.1
+
+Data: Huang (2024). Dataset for PRAGA, v2. Zenodo. https://doi.org/10.5281/zenodo.14591305
+Original study: Long, Y. et al. (2024). Deciphering spatial domains from spatial multi-omics with SpatialGlue. Nature Methods. https://doi.org/10.1038/s41592-024-02316-4
+Data license: Creative Commons Attribution 4.0 International. https://creativecommons.org/licenses/by/4.0/
+
+Modifications: selected 64 RNA and 31 antibody features, aligned rows by barcode, exported the published matrix values and both grid coordinates to JSON, and used source feature IDs for duplicate symbols. Coordinates are serialized in screen axis order. Display transforms are applied in the browser. No endorsement by the original authors is implied.
+
