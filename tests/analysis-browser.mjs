@@ -149,7 +149,8 @@ try {
   await shot("04-graph-comparison");
   await run(()=>combo("Graph type").selectOption("Fusion"));
   await page.locator(".plot-header").getByText("Fusion KNN",{exact:true}).waitFor();
-  await run(()=>combo("Graph display").selectOption("difference"));
+  await combo("Graph display").selectOption("difference");
+  await page.locator(".plot-header").getByText("Fusion / RNA",{exact:true}).waitFor();
   assert.equal(await canvases.count(),1);
   await page.getByText("Jaccard similarity",{exact:true}).waitFor();
   const scores=await page.locator(".analysis-summary").first().locator(".property b").allTextContents();
@@ -238,7 +239,8 @@ try {
   await clusterCount.fill("6");
   await run(()=>clusterCount.press("Enter"));
 
-  await btn("Guided analysis").click();
+  await btn("Task tutorials").click();
+  await page.getByRole("link",{name:"Open analysis checklist"}).click();
   await btn("Next").click();
   await run(()=>btn("Prepare full matrices").click());
   await shot("11-guided");
@@ -316,7 +318,7 @@ try {
     await fixture.route("**/data/three-omics.json",route=>route.fulfill({json:triple}));
     await fixture.goto(args["registry-preview"]+"/#/workspace/one-omics");
     await fixture.locator("canvas").waitFor();
-    assert.equal(await btn("Multi-view",fixture).count(),0);
+    assert.equal(await fixture.getByRole("combobox",{name:"Chart view",exact:true}).locator("option").count(),1);
     await combo("Dataset",fixture).selectOption("three-omics");
     await btn("Chromatin",fixture).click();
     await btn("Choose feature",fixture).click();

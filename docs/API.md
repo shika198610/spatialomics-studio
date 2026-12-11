@@ -1,4 +1,4 @@
-# v0.4 · 本地科学计算 API
+# v0.5.1 · 本地科学计算 API
 
 ## 启动
 
@@ -33,6 +33,10 @@ Vite 开发、生产预览将 `/api` 转发到 `http://127.0.0.1:8000`。启动 
 |POST /api/embedding|dataset、modality、seed、weights|同序二维 UMAP 坐标与参数|
 |POST /api/clustering|dataset、modality、algorithm、clusters、seed、k、weights|标签、簇大小、图警告、同序 UMAP 及运行时|
 |POST /api/compare|dataset、views、algorithm、clusters、seed、k、weights|选定视图的标签、统计及成对预测一致性|
+|POST /api/features|dataset、modality、position_ids、labels、groups、cluster、limit、query|按位点对齐的分区特征统计|
+|POST /api/region|dataset、modality、region、limit、query|经验证的 ROI 与其余位点特征统计|
+|POST /api/feature|dataset、modality、column|完整发布矩阵中指定列的 X 与特征名称|
+|POST /api/feature-search|dataset、modality、query、offset|该模态源矩阵的匹配特征，返回 total、offset、features（column、id、name）|
 
 `dataset` 必填，内置 ID 为 `hln`、`spleen`、`thymus`、`brain-atac`、`brain-h3k27ac` 和 `brain-h3k4me3`。可用模态来自当前注册信息。聚类及嵌入默认使用第一个模态，图默认使用独立的 `Spatial`。`Fusion` 通过 `weights` 指定模态 ID 到非负有限权重的映射，服务按正的总和做归一化。省略映射时等权；指定映射时未列出的模态为零。非融合分析省略权重。
 
@@ -44,9 +48,15 @@ Invoke-RestMethod http://127.0.0.1:8000/api/clustering -Method Post -ContentType
 
 分析响应含配置、`positions`、数据摘要、`engine_revision` 源文件摘要、科学库版本、`compute_ms` 和 `request_ms`。`compute_ms` 是首次生成该缓存响应的时间。`request_ms` 包含本次排队、计算或缓存读取时间。响应 `cached` 表示完整请求缓存命中。高维全量表达留在服务端。
 
+`features` 验证提交的 `position_ids` 与源顺序完全相同，并拒绝无效的标签。`region` 接受唯一的有效位点 ID。统计限制 `limit` 为 10、20 或 50，`query` 可按特征名或 ID 过滤。`feature.column` 是该模态发布矩阵的零基列号。所有三种接口返回有序的位点 ID，复用任务状态机制。响应 `dataset_info.spatial_version` 是轻量浏览面板的 SHA-256，用于历史结果恢复。邻域热图和分区比较复用有序图与标签并在浏览器计算。
+
+`feature-search` 在完整源矩阵上按名称或 ID 做不区分大小写的查找，每页最多 30 条。完全匹配优先，各组内部保持源列顺序。可省略 `query` 和 `offset` 以浏览第一页。响应只包含目录条目、分页及请求耗时。选中特征后使用 `feature` 读取与位点对齐的单列。
+
 所有矩阵行、嵌入、标签、邻接表按 `positions` 对齐，邻居和边使用对应数组的零基索引。聚类标签为从 0 开始的本地编号，界面从 Cluster 1 起显示。图统计分别报告有向与无向边数；显示抽样用 `display_edges`。全量无向边可由完整有向邻居取并集还原。
 
 ## 错误及并发
+
+工作台使用独立的健康探测区分服务离线和探测超时。单项科学请求失败由该任务显示结果或错误，服务状态继续使用健康接口。切换纯显示视图时，已经对齐的图结果按数据集、模态、K 及权重复用。
 
 未知数据集返回 404，参与模态缺少 H5AD 返回 503。输入不符返回 Pydantic 422 明细，科学验证或算法失败返回 `detail.code` 和 `detail.message`（422）。新增错误包括 `unsupported_modality`、`unsupported_processing`、`unknown_modality`、`invalid_weights`、`position_mismatch` 和 `invalid_views`。服务不可用时，静态表达探索保持可用。
 

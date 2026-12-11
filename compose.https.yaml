@@ -1,0 +1,8 @@
+# Optional HTTPS entry for Phase 3B.2, after configuring real certificates.
+services:
+  frontend:
+    ports:
+      - "${STUDIO_HTTPS_BIND:-127.0.0.1}:${STUDIO_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - ./deploy/https-site.conf:/etc/nginx/https/site.conf:ro
+      - ${STUDIO_CERT_DIR:?Set STUDIO_CERT_DIR to an existing certificate directory}:/certificates:ro

@@ -112,12 +112,15 @@ try {
       1, 0, "Dataset menu exit");
   }
 
-  const layout = page.locator(".layout-switch");
-  const segmentStart = (await layout.locator(".segment-indicator").boundingBox()).x;
-  const multiX = (await button("Multi-view").boundingBox()).x;
-  const segment = await frames(".layout-switch .segment-indicator", "x", () => button("Multi-view").click());
-  interpolates(segment, segmentStart, multiX, "Layout selection");
-  await button("Spatial view").click();
+  const layout=page.getByRole("combobox",{name:"Chart view",exact:true});
+  await layout.selectOption("multi");
+  assert.equal(await canvas.count(),2);
+  await layout.selectOption("spatial");
+  const segmentStart=(await page.locator(".inspector .segment-indicator").boundingBox()).x;
+  const proteinX=(await button("Protein").boundingBox()).x;
+  const segment=await frames(".inspector .segment-indicator","x",()=>button("Protein").click());
+  interpolates(segment,segmentStart,proteinX,"Modality selection");
+  await button("RNA").click();
   const mode = await frames(".plot-panel", "opacity", () => button("Protein").click());
   interpolates(mode, .72, 1, "Protein view entry");
   await button("RNA").click();
@@ -198,7 +201,7 @@ if (recording) {
     await demo.keyboard.press("Enter");
     await demo.waitForURL("**/#/workspace/spleen");
     await hold(1150);
-    await control("Multi-view").click();
+    await demo.getByRole("combobox",{name:"Chart view",exact:true}).selectOption("multi");
     await hold(850);
     await control("Protein").click();
     await hold(650);

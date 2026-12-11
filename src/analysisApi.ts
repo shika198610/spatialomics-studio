@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Slice } from "./data";
+import { publicDemo } from "./deployment";
 
 export type Model = string;
 export type GraphType = string;
@@ -20,6 +21,8 @@ export interface Result<T> {
   compute_ms: number;
   request_ms: number;
   cached: boolean;
+  engine_revision: string;
+  dataset_info: {dataset:string;source_sha256:Record<string,string>;modalities:Record<string,{preprocessing:string;input_state:string}>;spatial_version:string};
 }
 export type GraphConfig = {dataset: string; modality: GraphType; k: number; weights?: Weights | null};
 export interface GraphResult extends Result<GraphConfig> {
@@ -33,6 +36,8 @@ export interface GraphResult extends Result<GraphConfig> {
 }
 export interface Grouping {
   modality: Model;
+  display?: string;
+  embedding?: [number,number][];
   labels: number[];
   sizes: number[];
   warnings: string[];
@@ -168,7 +173,7 @@ export function useCalculation<T>() {
     }
   }
 
-  return {result,error,started,run,task:progress.current};
+  return {result,error,started,run,task:progress.current,restore:(value:T,key:string)=>setResult({value,key})};
 }
 
 export function useAutomaticCalculation<T>(key: string, enabled: boolean, delay: number,
@@ -207,29 +212,41 @@ export function useAutomaticCalculation<T>(key: string, enabled: boolean, delay:
   return {result, error, stale: !!result && !settled,
     started: enabled && running?.key === key ? running.time : null,
     scheduled: enabled && !settled && !error && running?.key !== key, task:running?.key===key?progress.current:undefined,
-    retry: () => setRetry(n => n + 1)};
+    retry: () => setRetry(n => n + 1),
+    restore: (value:T,savedKey:string)=>{setRunning(undefined);setFailure(undefined);setResult({value,key:savedKey});}};
 }
 
 export function useAnalysisHealth(enabled: boolean) {
   const [generation, setGeneration] = useState(0);
-  const [health, setHealth] = useState<"checking" | "ready" | "offline">("checking");
+  const [health, setHealth] = useState<"checking"|"ready"|"offline"|"timeout">("checking");
   useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    setHealth("checking");
-    const timeout = window.setTimeout(() => {
-      controller.abort();
-      setHealth("offline");
-    }, 3500);
-    request<{status: string}>("health", controller.signal)
-      .then(value => { if (!controller.signal.aborted) setHealth(value.status === "ready" ? "ready" : "offline"); })
-      .catch(() => { if (!controller.signal.aborted) setHealth("offline"); })
-      .finally(() => window.clearTimeout(timeout));
-    return () => {
-      window.clearTimeout(timeout);
-      controller.abort();
-    };
+    if(!enabled)return;
+    let ended=false,controller:AbortController|undefined;
+    async function check(){
+      if(controller||ended)return;
+      const probe=new AbortController();
+      controller=probe;
+      const timer=window.setTimeout(()=>{
+        if(!ended)setHealth("timeout");
+        probe.abort();
+      },publicDemo?60_000:8_000);
+      try{
+        const value=await request<{status:string}>("health",probe.signal);
+        if(!ended&&!probe.signal.aborted)setHealth(value.status==="ready"?"ready":"offline");
+      }catch{
+        if(!ended&&!probe.signal.aborted)setHealth("offline");
+      }finally{
+        window.clearTimeout(timer);
+        controller=undefined;
+      }
+    }
+    // An open browser tab must not keep a request-driven public instance warm.
+    const poll=publicDemo?undefined:window.setInterval(()=>{if(!document.hidden)void check();},15_000);
+    const retryOnline=()=>{if(!document.hidden)void check();};
+    window.addEventListener("online",retryOnline);
+    void check();
+    return ()=>{ended=true;controller?.abort();window.clearInterval(poll);window.removeEventListener("online",retryOnline);};
   }, [enabled, generation]);
-  return { health, retry: () => setGeneration(n => n + 1) };
+  return {health,retry:()=>{setHealth("checking");setGeneration(n=>n+1);}};
 }
 

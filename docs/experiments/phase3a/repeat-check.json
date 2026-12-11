@@ -1,0 +1,14 @@
+{
+  "hln": {
+    "matching_positions": 3484,
+    "identical_kmeans_label_vectors": 19,
+    "identical_spectral_label_vectors": 23,
+    "different_label_vectors": []
+  },
+  "spleen": {
+    "matching_positions": 2568,
+    "identical_kmeans_label_vectors": 19,
+    "identical_spectral_label_vectors": 25,
+    "different_label_vectors": []
+  }
+}

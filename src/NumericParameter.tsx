@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useText } from "./i18n";
+import {InfoTip} from "./WorkspaceToolbar";
 
 export function NumericParameter({label, value, min, max, step=1, unit, hint, slider=true, sliderId, onChange, onGesture}: {
   label: string; value: number; min: number; max: number; step?: number;
@@ -44,7 +45,8 @@ export function NumericParameter({label, value, min, max, step=1, unit, hint, sl
   const help=invalid?t(`Enter ${min}–${max} in steps of ${step}. The previous value was kept.`,
     `请输入 ${min}–${max} 范围内的数值，步长为 ${step}。已保留上一次有效值。`):hint;
   return <div className="numeric-parameter">
-    <div className="numeric-heading"><label htmlFor={id}>{label}</label>
+    <div className="numeric-heading"><span className="numeric-label"><label htmlFor={id}>{label}</label>
+      {hint&&<InfoTip label={label}>{hint}</InfoTip>}</span>
       <span className="numeric-value"><input id={id} type="number" value={draft??value}
         min={min} max={max} step={step} aria-invalid={invalid||undefined} aria-describedby={help?id+"-help":undefined}
         onFocus={()=>setInvalid(false)} onChange={e=>setDraft(e.target.value)}

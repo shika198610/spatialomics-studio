@@ -1,6 +1,6 @@
 {
   "name": "spatialomics-studio",
-  "version": "0.4.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -21,6 +21,6 @@
     "@types/react-dom": "19.2.2",
     "playwright-core": "1.56.1",
     "typescript": "5.9.3",
-    "vite": "7.2.2"
+    "vite": "7.3.8"
   }
 }

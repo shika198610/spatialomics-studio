@@ -10,7 +10,12 @@ import {
 import { useEffect,useRef,useState } from "react";
 import { datasets, type Dataset, type DatasetId, workspaceHref, paper, releaseVersion, useDatasets, useModalityName, useRefreshCatalog } from "./datasets";
 import { DatasetImport, retireDataset, useImportError } from "./DatasetImport";
+import { publicDemo } from "./deployment";
+import {MethodsDemos} from "./MethodsDemos";
 import { ProductDemo } from "./Demo";
+import {guideAction} from "./Guide";
+import {LearnNav} from "./Learn";
+import {EmptyAnalysis} from "./WorkspaceToolbar";
 import { useText } from "./i18n";
 import {
   CatalogRow,
@@ -65,6 +70,12 @@ export function Home() {
           <ProductDemo />
         </section>
         <Stats />
+        <div className="brand-strands" aria-hidden="true">
+          <svg viewBox="0 0 1200 68" preserveAspectRatio="none">
+            {Array.from({length:9},(_,i)=><path key={i} style={{animationDelay:`${i*90}ms`}}
+              d={`M0 ${48-i*3} C240 ${48+i*2} 410 ${6+i*4} 600 ${30-i*1.7} S930 ${49+i*1.3} 1200 ${18+i*4}`}/>)}
+          </svg>
+        </div>
         <section className="home-section">
           <div className="section-title">
             <div>
@@ -194,45 +205,50 @@ export function Datasets({highlight}:{highlight?:DatasetId}) {
   const t=useText();
   const datasets=useDatasets();
   const [importing,setImporting]=useState(false);
-  const [query,setQuery]=useState(""), [species,setSpecies]=useState(""), [modality,setModality]=useState("");
-  const speciesOptions=new Map(datasets.map(entry=>[entry.species[0],t(...entry.species)]));
-  const modalityOptions=new Map(datasets.flatMap(entry=>entry.modalities.map(id=>[id,t(...entry.description[id].name)] as const)));
+  const [query,setQuery]=useState(""), [modality,setModality]=useState("");
+  const modalityOptions=new Map(datasets.flatMap(entry=>Object.values(entry.modalityKinds).map(item=>
+    [item.id,item.id==="histone"?t("Histone","组蛋白修饰"):t(...item.name)] as const)));
   const term=query.trim().toLowerCase();
   const visible=datasets.filter(dataset=>
-    (!species||dataset.species[0]===species)&&(!modality||dataset.modalities.includes(modality))&&
-    [dataset.name,dataset.tissue,dataset.assay,dataset.modalities].flat().join(" ").toLowerCase().includes(term));
+    (!modality||Object.values(dataset.modalityKinds).some(kind=>kind.id===modality))&&
+    [dataset.name,dataset.species,dataset.tissue,dataset.assay,dataset.modalities,
+      ...Object.values(dataset.description).map(item=>item.name)].flat().join(" ").toLowerCase().includes(term));
   useEffect(()=>{
     if(highlight) document.getElementById("dataset-"+highlight)?.scrollIntoView({block:"nearest"});
   },[highlight]);
   return <><main className="container inner-page">
     <div className="kicker"><Database size={15}/>{t("DATASETS","数据集")}</div>
     <div className="catalog-heading"><h1>{t("Tissue collections","组织数据集")}</h1>
-      <button className="btn primary" onClick={()=>setImporting(true)}><FileUp size={16}/> {t("Import dataset","导入数据集")}</button></div>
+      {!publicDemo&&<button className="btn primary" data-guide="import" onClick={()=>{setImporting(true);guideAction("import-opened");}}>
+        <FileUp size={16}/> {t("Import dataset","导入数据集")}</button>}</div>
     <p className="lede">{t("Explore spatial molecular measurements across tissue sections.","探索不同组织切片的空间分子测量。")}</p>
+    {publicDemo&&<p>{t("Public demo · Built-in datasets are read-only. H5AD import is available in the full local edition.",
+      "公开演示 · 内置数据集为只读。H5AD 导入可在本地完整版使用。")}</p>}
     <div className="dataset-filters">
       <label><span>{t("Search datasets","搜索数据集")}</span><input type="search" value={query} className="select-feature"
-        onChange={event=>setQuery(event.target.value)} placeholder={t("Name, tissue, or assay","名称、组织或技术")}/></label>
-      <label><span>{t("Species","物种")}</span><select className="select-feature" value={species} onChange={event=>setSpecies(event.target.value)}>
-        <option value="">{t("All species","全部物种")}</option>
-        {[...speciesOptions].map(([id,label])=><option key={id} value={id}>{label}</option>)}
-      </select></label>
-      <label><span>{t("Modality","模态")}</span><select className="select-feature" value={modality} onChange={event=>setModality(event.target.value)}>
-        <option value="">{t("All modalities","全部模态")}</option>
-        {[...modalityOptions].map(([id,label])=><option key={id} value={id}>{label}</option>)}
-      </select></label>
+        onChange={event=>setQuery(event.target.value)} placeholder={t("Name, tissue, species, assay, or modality","名称、组织、物种、技术或组学")}/></label>
+      <div className="catalog-modalities" role="group" aria-label={t("Filter by modality","按组学筛选")}>
+        {[["",t("All","全部")],...modalityOptions].map(([id,label])=><button className="btn secondary" key={id}
+          aria-pressed={modality===id} onClick={()=>setModality(id)}>{label}</button>)}
+      </div>
     </div>
     {visible.length?([false,true] as const).map(local=>{
       const entries=visible.filter(dataset=>Boolean(dataset.local)===local);
       const label=local?t("Local imports","本地导入"):t("Built-in datasets","内置数据集");
       return entries.length>0&&<section className="catalog-group" aria-label={label} key={String(local)}><h2>{label}</h2>
         <div className="dataset-catalog">{entries.map(dataset=><DatasetCard key={dataset.id} dataset={dataset}/>)}</div></section>;
-    }):<p role="status">{t("No datasets match these filters.","没有符合条件的数据集。")}</p>}
+    }):<EmptyAnalysis title={t("No datasets match these filters.","没有符合条件的数据集。")}>
+      <button className="btn secondary" onClick={()=>{setQuery("");setModality("");}}>{t("Reset filters","重置筛选")}</button>
+    </EmptyAnalysis>}
     {importing&&<DatasetImport onClose={()=>setImporting(false)}/>}
   </main><Foot/></>;
 }
 
-export function Methods() {
+export function Methods({demo}:{demo?:string|null}) {
   const t = useText();
+  useEffect(()=>{
+    if(demo)document.getElementById(demo)?.scrollIntoView({block:"start"});
+  },[demo]);
   const sections = [
     [
       t("Spatial measurements", "空间测量"),
@@ -279,7 +295,8 @@ export function Methods() {
   ];
   return (
     <>
-      <main className="container inner-page">
+      <main className="container inner-page methods-page">
+        <LearnNav section="methods"/>
         <div className="kicker">
           <BookOpen size={15} />
           {t("METHODS", "方法")}
@@ -292,45 +309,44 @@ export function Methods() {
           )}
         </p>
         <div className="method-layout">
-          <aside>
-            {sections.map(([title], i) => (
-              <button
-                key={i}
-                onClick={() =>
-                  document
-                    .getElementById("method-" + i)
-                    ?.scrollIntoView({ behavior: "instant", block: "start" })
-                }
-              >
-                {title}
-              </button>
-            ))}
+          <aside aria-label={t("On this page","本页目录")}>
+            {[
+              ["overview",t("Platform overview","平台概览")],["method-principles",t("Scientific methods","科学方法")],
+              ["method-demos",t("Interactive demonstrations","交互式演示")],
+              ["method-workflows",t("Practical workflows","任务教程")],["method-limits",t("Interpretation & limitations","解读与局限")],
+            ].map(([id,label])=><button type="button" key={id}
+              onClick={()=>document.getElementById(id)?.scrollIntoView({block:"start"})}>{label}</button>)}
           </aside>
-          <article>
-            {sections.map(([title, body], i) => (
-              <section id={"method-" + i} key={i}>
-                <h2>{title}</h2>
-                <p>{body}</p>
-                {i === 4 && (
-                  <a className="text-link" href="#/datasets">
-                    {t("Select a dataset", "选择数据集")}{" "}
-                    <ArrowRight size={15} />
-                  </a>
-                )}
-                {i === 5 && (
-                  <div className="references">
-                    <a href={paper}>Long et al. (2024), Nature Methods ↗</a>
-                    <a href={datasets[0].source}>Huang (2024), Dataset for PRAGA ↗</a>
-                    <a href={datasets[1].source}>Long (2023), Dataset for SpatialGlue ↗</a>
-                    <a href="https://doi.org/10.5281/zenodo.15471869">Rutkowski et al. (2025), mTopic data ↗</a>
-                    <a href="https://doi.org/10.1038/s41586-023-05795-1">Zhang et al. (2023), Nature ↗</a>
-                    <a href="https://github.com/Xubin-s-Lab/PRAGA">
-                      PRAGA · GitHub ↗
-                    </a>
-                  </div>
-                )}
-              </section>
-            ))}
+          <article className="methods-article">
+            <section id="overview"><h2>{t("Platform overview","平台概览")}</h2><p>{sections[0][1]}</p><p>{sections[1][1]}</p></section>
+            <section id="method-principles">
+              <h2>{t("Scientific methods","科学方法")}</h2>
+              <div className="method-principles">{sections.slice(2,4).map(([title,body])=><div key={title}><h3>{title}</h3><p>{body}</p></div>)}</div>
+            </section>
+            <section id="method-demos">
+              <h2>{t("Interactive demonstrations","交互式演示")}</h2>
+              <p>{t("The examples use small teaching datasets. Each entry opens a corresponding task with real data in the Workspace.",
+                "演示使用小型教学数据。每个实际操作入口都会打开工作台中相应的真实数据任务。")}</p>
+              <MethodsDemos/>
+            </section>
+            <section id="method-workflows">
+              <h2>{t("Practical workflows","任务教程")}</h2>
+              <p>{t("Pick a task and work through it in the live application.","选择一项任务，在实际应用里逐步完成。")}</p>
+              <a className="btn secondary" href="#/learn/tutorials">{t("Open Guided Workflows","查看任务教程")} <ArrowRight size={14}/></a>
+            </section>
+            <section id="method-limits">
+              <h2>{t("Interpretation & limitations","解读与局限")}</h2>
+              <p>{sections[5][1]}</p>
+              <p>{t("Cluster labels, feature rankings and matched colors summarize patterns in the selected slice. Independent biological validation requires appropriate samples and reference data.",
+                "簇标签、特征排名及匹配色总结当前切片中的模式。独立生物验证需要合适的样本与参考数据。")}</p>
+              <div className="references">
+                <a href={paper}>Long et al. (2024), Nature Methods ↗</a>
+                <a href={datasets[0].source}>Huang (2024), Dataset for PRAGA ↗</a>
+                <a href={datasets[1].source}>Long (2023), Dataset for SpatialGlue ↗</a>
+                <a href="https://doi.org/10.5281/zenodo.15471869">Rutkowski et al. (2025), mTopic data ↗</a>
+                <a href="https://doi.org/10.1038/s41586-023-05795-1">Zhang et al. (2023), Nature ↗</a>
+              </div>
+            </section>
           </article>
         </div>
       </main>

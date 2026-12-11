@@ -1,0 +1,14 @@
+{
+  "protocol": 1,
+  "baseline": "v0.5.1-phase3a-baseline",
+  "datasets": ["hln", "spleen", "thymus", "brain-atac", "brain-h3k27ac", "brain-h3k4me3"],
+  "primary": {"clusters": 6, "spectral_k": 12, "seed": 42},
+  "stability_seeds": [17, 42, 71],
+  "sensitivity": {"first_modality_weights": [0, 0.25, 0.5, 0.75, 1], "clusters": [4, 6, 8], "spectral_k": [6, 12, 20]},
+  "jaccard_k": [6, 12, 20],
+  "spatial_coherence_k": 12,
+  "silhouette_sample": {"maximum": 2048, "seed": 20261207},
+  "threads": 1,
+  "spectral_timeout_seconds": 45,
+  "external_metrics": "Separate reporting only when independent labels, their provenance and exact position-ID alignment are independently verified."
+}

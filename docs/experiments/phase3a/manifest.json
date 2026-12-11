@@ -1,0 +1,242 @@
+{
+  "checkpoint": null,
+  "checkpoint_tag": "v0.5.1-phase3a-baseline",
+  "parent_head": "7bbf3880c7af14a9aa8f028b219829d6d829167d",
+  "protocol": "ad33c31be5f80f598b41a14c8cf3d88a75ae447e1bc74a5928ddcdf137067a76",
+  "runner": "1f4d8784977cc468415271f674fce5f7101ad2190ce0905956da536e1dcd7c35",
+  "python": "3.12.14",
+  "system": "Windows-11-10.0.26300-SP0",
+  "versions": {
+    "numpy": "2.3.5",
+    "scipy": "1.16.3",
+    "scikit-learn": "1.7.2",
+    "h5py": "3.15.1",
+    "umap-learn": "0.5.9.post2",
+    "numba": "0.62.1",
+    "threadpoolctl": "3.8.0"
+  },
+  "engine": {
+    "backend/adapters.py": "aae686ee2b175ca50ee957f4364ec7cb6193fcf05ec08db9121716b130205c1e",
+    "backend/analysis.py": "df0b5a5cdc0759b668181b825447a0d1cbab0d3cd47cbf568a68d04ed8a77a29",
+    "backend/browse.py": "48ed2be25cd12e43de51756e1b3bb47c14c870ecf4dde002612d51352bd03208",
+    "backend/datasets.py": "10ffc7116518d1500f72ea5692ecb06c273c530217ce3dc2f119f95916b12a1d",
+    "backend/interpret.py": "aec62586e7c089d027fc5468e2ac437d976abb30d0587f10cefa45f1cdaafd07",
+    "backend/local_import.py": "32ffd9479422b799a7ea435a1eaa980bdc8da8d92e01bc130766351ff063cffd",
+    "backend/main.py": "76b67f8d0dcc069b6a6d08910a140f296530682fa4880f513061ad9feb06fe05",
+    "backend/preview.py": "27bac70d3da81b013107e813772f1250d7bd0c96790c887cc64fa3a86ff974b2",
+    "backend/registry.py": "edf56d22ff27fa4a4b0a10d39bb55b482bb48112eca353337957fb83b592ebcd",
+    "backend/task_status.py": "2685abe40a96f74165209a9947dc98e84deaeabccc5384a73dcc6548a75dbf65"
+  },
+  "datasets": {
+    "hln": {
+      "name": "Human Lymph Node",
+      "tissue": "Human · lymph node",
+      "source_doi": "10.5281/zenodo.14591305",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "count": 3484,
+      "dimensions": {
+        "RNA": 18085,
+        "Protein": 31
+      },
+      "spatial_version": "d5fce32359dca6545f6654e943632079b7daf2592b03fe37f86bc555ced96a51",
+      "browse_file": "public/data/hln.json",
+      "position_ids_sha256": "356fe30c2ec2bdfca87547cf8a6c47a412d41d7ae672bf10489f2cbe653235c1",
+      "registry_reference_labels_verified": false,
+      "sources": {
+        "RNA": {
+          "path": "data/raw/adata_RNA.h5ad",
+          "matrix": "X",
+          "sha256": "d9eab0cdf8cdefe6ed60943e178bf38ce43b0b09dade6e5da268be2db0308360",
+          "bytes": 56563170,
+          "input_state": "count_like_before_total_log",
+          "aligned": true,
+          "nnz": 6824486
+        },
+        "Protein": {
+          "path": "data/raw/adata_ADT.h5ad",
+          "matrix": "X",
+          "sha256": "396aaf1466f522bfbe8dd14308aeb6033990252b77749e48977d3127c0c23af5",
+          "bytes": 1139080,
+          "input_state": "published_adt_unknown_normalization",
+          "aligned": true,
+          "nnz": 105474
+        }
+      }
+    },
+    "spleen": {
+      "name": "Mouse Spleen",
+      "tissue": "Mouse · spleen",
+      "source_doi": "10.5281/zenodo.10362607",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "count": 2568,
+      "dimensions": {
+        "RNA": 32285,
+        "Protein": 21
+      },
+      "spatial_version": "61b501f53ca9d4003a5daadb4c62fadfd829c40b5218e42f5ed70c2f6c00ed8d",
+      "browse_file": "public/data/spleen.json",
+      "position_ids_sha256": "eba9eb0980573bd9af4bc10e3b94692ddb284053c4ef56d988e4b441e0366699",
+      "registry_reference_labels_verified": false,
+      "sources": {
+        "RNA": {
+          "path": "data/raw/spleen/adata_RNA.h5ad",
+          "matrix": "X",
+          "sha256": "afce90ec192aa55767a11f6639f6876055c72c5d97961b7f65c85e2389298322",
+          "bytes": 73347838,
+          "input_state": "count_like_before_total_log",
+          "aligned": true,
+          "nnz": 8736679
+        },
+        "Protein": {
+          "path": "data/raw/spleen/adata_ADT.h5ad",
+          "matrix": "X",
+          "sha256": "76ab82fd830d421250bafeb704c3e686cc7ebdee3a854f10acb19bddd33a674a",
+          "bytes": 446952,
+          "input_state": "adt_input_before_clr",
+          "aligned": true,
+          "nnz": 53899
+        }
+      }
+    },
+    "thymus": {
+      "name": "Mouse Thymus",
+      "tissue": "Mouse · thymus",
+      "source_doi": "10.5281/zenodo.10362607",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "count": 4697,
+      "dimensions": {
+        "RNA": 23622,
+        "Protein": 51
+      },
+      "spatial_version": "f78a318df605a61a9fb09a40001d7236fbf53620e85ddb82d93363b6171fe0b7",
+      "browse_file": "public/data/thymus.json",
+      "position_ids_sha256": "c68feb5c137b2e61149169140406ec4fde08d07acd47f18000bc3c624b5ba15b",
+      "registry_reference_labels_verified": false,
+      "sources": {
+        "RNA": {
+          "path": "data/raw/thymus/adata_RNA.h5ad",
+          "matrix": "X",
+          "sha256": "1ab103ceac93a28f481a5e43ec2a6bb1b239cfd3ad2d957b9f954579d6580f19",
+          "bytes": 62729057,
+          "input_state": "count_like_before_total_log",
+          "aligned": true,
+          "nnz": 5108108
+        },
+        "Protein": {
+          "path": "data/raw/thymus/adata_ADT.h5ad",
+          "matrix": "X",
+          "sha256": "805f8d0100c2887c55e314800303b3939d8c9db2b0b3d19af458d4da3fa77a93",
+          "bytes": 1253745,
+          "input_state": "adt_input_before_clr",
+          "aligned": true,
+          "nnz": 70786
+        }
+      }
+    },
+    "brain-atac": {
+      "name": "Mouse Brain P22 — RNA + ATAC",
+      "tissue": "Mouse · brain coronal section",
+      "source_doi": "10.5281/zenodo.15471869",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "count": 9215,
+      "dimensions": {
+        "RNA": 22803,
+        "ATAC": 70152
+      },
+      "spatial_version": "39a3a112a42d6ee6ff2121852a52acb97f35076bab89e5d8d539bc969a4e15b5",
+      "browse_file": "public/data/brain-atac.json",
+      "position_ids_sha256": "3f19854796cb2b66359c442e21ffc7cee1aeb4c9f291285495e16f7c09b01c98",
+      "registry_reference_labels_verified": false,
+      "sources": {
+        "RNA": {
+          "path": "data/raw/mtopic/P22_Mouse_Brain_ATAC_RNA_raw.h5mu",
+          "matrix": "X",
+          "sha256": "c3a4bd093b25671dd9d0334674a83eb5c480c98c3894203ca0ba1a494f17a8a8",
+          "bytes": 74142256,
+          "input_state": "count_like_before_total_log",
+          "aligned": true,
+          "nnz": 9887966
+        },
+        "ATAC": {
+          "path": "data/raw/mtopic/P22_Mouse_Brain_ATAC_RNA_raw.h5mu",
+          "matrix": "X",
+          "sha256": "c3a4bd093b25671dd9d0334674a83eb5c480c98c3894203ca0ba1a494f17a8a8",
+          "bytes": 74142256,
+          "input_state": "peak_counts_before_tfidf",
+          "aligned": true,
+          "nnz": 23285856
+        }
+      }
+    },
+    "brain-h3k27ac": {
+      "name": "Mouse Brain P22 — RNA + H3K27ac",
+      "tissue": "Mouse · brain coronal section",
+      "source_doi": "10.5281/zenodo.15471869",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "count": 9370,
+      "dimensions": {
+        "RNA": 23342,
+        "H3K27ac": 49615
+      },
+      "spatial_version": "cc1e45c6282cb841b9be6befb1cc25afd5d1d21e0af8a479ce39cbe916ea9f2c",
+      "browse_file": "public/data/brain-h3k27ac.json",
+      "position_ids_sha256": "dbe17673d7ce4e6a730c9c0984a440a12b6b060b21f1f1cb428cce1e0b3ef19b",
+      "registry_reference_labels_verified": false,
+      "sources": {
+        "RNA": {
+          "path": "data/raw/mtopic/P22_Mouse_Brain_H3K27ac_RNA_raw.h5mu",
+          "matrix": "X",
+          "sha256": "7d95c20a2da52031a3bc842013452c7e671011ef2b68cedecf1925b97359b37c",
+          "bytes": 60626742,
+          "input_state": "count_like_before_total_log",
+          "aligned": true,
+          "nnz": 14175790
+        },
+        "H3K27ac": {
+          "path": "data/raw/mtopic/P22_Mouse_Brain_H3K27ac_RNA_raw.h5mu",
+          "matrix": "X",
+          "sha256": "7d95c20a2da52031a3bc842013452c7e671011ef2b68cedecf1925b97359b37c",
+          "bytes": 60626742,
+          "input_state": "histone_peak_counts",
+          "aligned": true,
+          "nnz": 12677662
+        }
+      }
+    },
+    "brain-h3k4me3": {
+      "name": "Mouse Brain P22 — RNA + H3K4me3",
+      "tissue": "Mouse · brain coronal section",
+      "source_doi": "10.5281/zenodo.15471869",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "count": 9548,
+      "dimensions": {
+        "RNA": 22683,
+        "H3K4me3": 46285
+      },
+      "spatial_version": "91d41deda23dba0ab2ad4680ec18e41fc53314a3b7e0b277ada47ef16b9f57db",
+      "browse_file": "public/data/brain-h3k4me3.json",
+      "position_ids_sha256": "44dca80931a6baa3b50b2c48b77f279dabc8394b347273b2a117d07a492d80e7",
+      "registry_reference_labels_verified": false,
+      "sources": {
+        "RNA": {
+          "path": "data/raw/mtopic/P22_Mouse_Brain_H3K4me3_RNA_raw.h5mu",
+          "matrix": "X",
+          "sha256": "69a434ef12469a787430c1f5d7848c14bb06c914ca57d819f594a063d7d3d15a",
+          "bytes": 63739856,
+          "input_state": "count_like_before_total_log",
+          "aligned": true,
+          "nnz": 12688248
+        },
+        "H3K4me3": {
+          "path": "data/raw/mtopic/P22_Mouse_Brain_H3K4me3_RNA_raw.h5mu",
+          "matrix": "X",
+          "sha256": "69a434ef12469a787430c1f5d7848c14bb06c914ca57d819f594a063d7d3d15a",
+          "bytes": 63739856,
+          "input_state": "histone_peak_counts",
+          "aligned": true,
+          "nnz": 16783895
+        }
+      }
+    }
+  }
+}

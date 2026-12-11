@@ -4,10 +4,14 @@ import { clusterColorById, type ClusterColorResolver } from "./clusterColors";
 import type { Comparison, Grouping } from "./analysisApi";
 import { useText } from "./i18n";
 import { SlidingIndicator } from "./SlidingIndicator";
+import {alternateCluster,useVisuals} from "./visualSettings";
+import {guideAction} from "./Guide";
 
 export type PaletteMode = "shared" | "aligned";
 
 export function useCompareColors(result: Comparison|undefined, mode: PaletteMode, preferred: string|null) {
+  const {settings}=useVisuals();
+  const colorForId=settings.categorical==="contrast"?alternateCluster:clusterColorById;
   const reference=result?.results.find(group=>group.modality===preferred)
     ??result?.results.find(group=>group.modality==="Fusion")??result?.results[0];
   const alignments=useMemo(()=>{
@@ -17,11 +21,11 @@ export function useCompareColors(result: Comparison|undefined, mode: PaletteMode
       const alignment=alignClusters(partition(reference),partition(group));
       const color:ClusterColorResolver=id=>{
         const referenceId=alignment.matches[id];
-        return referenceId==null?"#bec3ca":clusterColorById(referenceId);
+        return referenceId==null?"#bec3ca":colorForId(referenceId);
       };
       return [group.modality,{...alignment,color}];
     }));
-  },[result,reference,mode]);
+  },[result,reference,mode,colorForId]);
   return {reference,alignments};
 }
 
@@ -30,14 +34,14 @@ export function PaletteControl({mode,setMode,result,reference,setReference,name}
   setReference:(modality:string)=>void; name:(modality:string)=>string;
 }) {
   const t=useText();
-  return <div className="palette-control">
+  return <div className="palette-control" data-guide="palette">
     <div className="segment" role="group" aria-label={t("Cluster color mode","聚类配色模式")}>
-      <button type="button" aria-pressed={mode==="shared"} onClick={()=>setMode("shared")}>{t("Shared Palette","统一色板")}</button>
+      <button type="button" aria-pressed={mode==="shared"} onClick={()=>{setMode("shared");guideAction("palette-shared");}}>{t("Shared Palette","统一色板")}</button>
       <button type="button" aria-pressed={mode==="aligned"} onClick={()=>setMode("aligned")}>{t("Aligned Colors","簇匹配配色")}</button>
       <SlidingIndicator kind="segment" selected={mode}/>
     </div>
     {mode==="aligned"&&<label className="palette-reference"><span>{t("Reference result","参考结果")}</span>
-      <select className="select-feature" value={reference} onChange={event=>setReference(event.target.value)}>
+      <select className="select-feature" value={reference} onChange={event=>{setReference(event.target.value);guideAction("palette-reference");}}>
         {result.results.map(group=><option key={group.modality} value={group.modality}>{name(group.modality)}</option>)}
       </select></label>}
   </div>;

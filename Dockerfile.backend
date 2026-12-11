@@ -1,0 +1,17 @@
+FROM python:3.12-slim-bookworm
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
+    STUDIO_RAW_DIR=/sources NUMBA_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 \
+    OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMBA_CACHE_DIR=/cache/numba \
+    TMPDIR=/tmp
+WORKDIR /app
+COPY deploy/requirements.lock.txt /app/requirements.lock.txt
+RUN python -m pip install --no-cache-dir --only-binary=:all: -r requirements.lock.txt \
+    && groupadd --gid 10001 studio && useradd --uid 10001 --gid 10001 --no-create-home studio \
+    && mkdir -p /cache/numba /sources && chown 10001:10001 /cache/numba
+COPY backend/ backend/
+COPY scripts/import_data.py scripts/
+COPY src/dataset-registry.json src/dataset-facts.json src/viridis.json src/
+COPY public/data/ public/data/
+USER 10001:10001
+EXPOSE 8000
+CMD ["python", "-m", "uvicorn", "backend.public_api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--limit-concurrency", "48", "--no-server-header", "--no-access-log"]

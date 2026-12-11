@@ -1,0 +1,167 @@
+{
+  "kind": "developer browser automation",
+  "independent_participants": 0,
+  "browser": "158.0.8127.108",
+  "viewport": [
+    1440,
+    900
+  ],
+  "origin": "http://127.0.0.1:4195",
+  "lessons": [
+    {
+      "id": "expression",
+      "status": "passed",
+      "steps": 5,
+      "requests": [],
+      "elapsed_seconds": 3.255102
+    },
+    {
+      "id": "neighbors",
+      "status": "passed",
+      "steps": 7,
+      "requests": [
+        [
+          "/api/graph",
+          200
+        ],
+        [
+          "/api/graph",
+          200
+        ],
+        [
+          "/api/graph",
+          200
+        ]
+      ],
+      "elapsed_seconds": 2.3359893
+    },
+    {
+      "id": "fusion",
+      "status": "passed",
+      "steps": 5,
+      "requests": [
+        [
+          "/api/clustering",
+          200
+        ],
+        [
+          "/api/clustering",
+          200
+        ],
+        [
+          "/api/features",
+          200
+        ],
+        [
+          "/api/clustering",
+          200
+        ],
+        [
+          "/api/clustering",
+          200
+        ],
+        [
+          "/api/compare",
+          200
+        ]
+      ],
+      "elapsed_seconds": 2.5786537000000007
+    },
+    {
+      "id": "interpretation",
+      "status": "passed",
+      "steps": 6,
+      "requests": [
+        [
+          "/api/clustering",
+          200
+        ],
+        [
+          "/api/features",
+          200
+        ],
+        [
+          "/api/feature",
+          200
+        ],
+        [
+          "/api/feature-search",
+          200
+        ],
+        [
+          "/api/feature",
+          200
+        ]
+      ],
+      "elapsed_seconds": 1.991855599999999
+    },
+    {
+      "id": "region",
+      "status": "passed",
+      "steps": 5,
+      "requests": [
+        [
+          "/api/clustering",
+          200
+        ],
+        [
+          "/api/features",
+          200
+        ]
+      ],
+      "elapsed_seconds": 1.3881382000000013
+    },
+    {
+      "id": "comparison",
+      "status": "passed",
+      "steps": 6,
+      "requests": [
+        [
+          "/api/compare",
+          200
+        ]
+      ],
+      "elapsed_seconds": 0.9838372999999992
+    },
+    {
+      "id": "preserve",
+      "status": "passed",
+      "steps": 7,
+      "requests": [
+        [
+          "/api/clustering",
+          200
+        ],
+        [
+          "/api/clustering",
+          200
+        ],
+        [
+          "/api/features",
+          200
+        ],
+        [
+          "/api/compare",
+          200
+        ]
+      ],
+      "elapsed_seconds": 2.7713259000000017
+    },
+    {
+      "id": "import",
+      "status": "passed",
+      "steps": 4,
+      "requests": [
+        [
+          "/api/local-imports",
+          201
+        ],
+        [
+          "/api/local-imports/79238c7993194da39a975f9c3df7c3b4/commit",
+          202
+        ]
+      ],
+      "elapsed_seconds": 1.3507131999999984
+    }
+  ]
+}

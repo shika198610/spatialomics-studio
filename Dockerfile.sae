@@ -1,0 +1,36 @@
+# Build with --build-context studio_data=./data/public-raw after stage_public_data.
+FROM node:22-bookworm-slim AS web
+WORKDIR /app
+ENV STUDIO_PUBLIC_DEMO=1
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY index.html tsconfig.json vite.config.mjs ./
+COPY src/ src/
+COPY public/ public/
+RUN npm run build
+
+FROM python:3.12-slim-bookworm
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 STUDIO_RAW_DIR=/sources \
+    NUMBA_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 \
+    NUMBA_CACHE_DIR=/cache/numba STUDIO_COMPUTE_SECONDS=120
+WORKDIR /app
+COPY deploy/requirements.lock.txt ./requirements.lock.txt
+RUN apt-get update && apt-get install -y --no-install-recommends nginx-light \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip install --no-cache-dir --only-binary=:all: -r requirements.lock.txt \
+    && groupadd --gid 10001 studio && useradd --uid 10001 --gid 10001 --no-create-home studio \
+    && install -d -o 10001 -g 10001 /cache/numba
+COPY backend/ backend/
+COPY scripts/import_data.py scripts/
+COPY src/dataset-registry.json src/dataset-facts.json src/viridis.json src/
+COPY public/data/ public/data/
+COPY --from=studio_data / /sources/
+COPY --from=web /app/dist/ /usr/share/nginx/html/
+COPY deploy/nginx.conf /etc/nginx/nginx.conf
+COPY deploy/studio-site.conf /etc/nginx/studio-site.conf
+COPY deploy/sae-entrypoint.sh /app/sae-entrypoint.sh
+# Nginx and the API share a container in SAE, so Docker DNS is unnecessary.
+RUN sed -i -e '/resolver 127\.0\.0\.11/d' -e 's/server backend:8000 resolve;/server 127.0.0.1:8000;/' /etc/nginx/nginx.conf
+USER 10001:10001
+EXPOSE 8080
+CMD ["/bin/bash", "/app/sae-entrypoint.sh"]

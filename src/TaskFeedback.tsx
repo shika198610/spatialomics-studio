@@ -28,6 +28,8 @@ export function useStageName() {
     cache:["Reusing cached result","正在复用缓存结果"], validating_file:["Validating H5AD file","正在核验 H5AD 文件"],
     aligning:["Checking coordinates and paired positions","正在核验坐标与位点配对"],
     preview:["Creating the browser panel and preview","正在生成浏览面板与预览图"], registering:["Registering the dataset","正在注册数据集"],
+    feature_statistics:["Summarizing sparse source features","正在汇总稀疏源矩阵"], feature_ranking:["Ranking descriptive feature differences","正在排序特征差异"],
+    feature_values:["Reading published feature values","正在读取发布特征值"],
   };
   return (name?:string)=>t(...(phases[name??""]??["Calculating locally","正在本机计算"]));
 }

@@ -32,7 +32,8 @@ const nav = (n) =>
     .getByRole("navigation")
     .getByRole("link", { name: n, exact: true })
     .click();
-const canvas = page.locator("canvas").first();
+const plots = page.locator(".workbench:visible canvas:visible");
+const canvas = plots.first();
 const shots = cliScreenshots || process.env.STUDIO_SCREENSHOTS || "docs/screenshots/phase2a";
 mkdirSync(shots, { recursive: true });
 async function shot(name, fullPage = false) {
@@ -102,7 +103,7 @@ try {
   await page.mouse.move(atX, atY);
   await page.getByRole("status").filter({ hasText: barcode }).waitFor();
   await page.mouse.click(atX, atY);
-  const details = page.locator(".spot-details");
+  const details = page.locator(".workbench:visible .spot-details");
   assert.ok((await details.innerText()).includes(barcode));
   assert.equal(
     await details.locator(".property b").last().innerText(),
@@ -121,9 +122,11 @@ try {
   await btn("Reset view").click();
   assert.equal(await canvas.getAttribute("data-pan"), "0,0");
   assert.equal(await canvas.getAttribute("data-zoom"), "1");
+  await page.getByText("Display settings",{exact:true}).click();
   await page.locator("#point-size").focus();
   await page.keyboard.press("ArrowRight");
   assert.equal(await page.getByRole("spinbutton",{name:"Point size"}).inputValue(), "1.1");
+  await page.getByText("Display settings",{exact:true}).click();
   await shot("10-hln-rna");
   await btn("Protein").click();
   await pick("CD163");
@@ -135,7 +138,7 @@ try {
   assert.match(await page.locator(".plot-footer").innerText(),/ln\(1\+X\)/);
   await page.locator("#color-transform").selectOption("linear");
   await shot("11-hln-protein");
-  await btn("Multi-view").click();
+  await page.getByRole("combobox",{name:"Chart view",exact:true}).selectOption("multi");
   assert.equal(await page.locator("canvas").count(), 2);
   await btn("Zoom in").click();
   assert.deepEqual(
@@ -155,7 +158,9 @@ try {
   await btn("切换到中文").click();
   assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
   assert.ok((await details.innerText()).includes(barcode));
+  await page.getByText("显示设置",{exact:true}).click();
   assert.equal(await page.getByRole("spinbutton",{name:"点大小"}).inputValue(), "1.1");
+  await page.getByText("显示设置",{exact:true}).click();
   assert.deepEqual(
     await page
       .locator("canvas")
@@ -169,13 +174,18 @@ try {
     const newSlice=JSON.parse(readFileSync("public/data/"+id+".json","utf8"));
     await selector.selectOption(id);
     await page.waitForURL("**/#/workspace/"+id);
-    await page.waitForFunction(name=>document.querySelector('canvas')?.dataset.feature===name,newSlice.default.RNA);
-    assert.equal(await page.locator("canvas").count(),2);
+    await page.waitForFunction(name=>[...document.querySelectorAll('.workbench canvas')]
+      .some(plot=>plot.getClientRects().length&&plot.dataset.feature===name),newSlice.default.RNA);
+    assert.equal(await plots.count(),1);
     assert.equal(await canvas.getAttribute("data-zoom"),"1");
     assert.equal(await details.locator("strong").count(),0);
-    assert.equal(await page.locator("#point-size").inputValue(),"1.1");
+    const displaySettings=page.locator(".workbench:visible").getByText("Display settings",{exact:true});
+    await displaySettings.click();
+    assert.equal(await page.getByRole("spinbutton",{name:"Point size"}).inputValue(),"1");
+    await displaySettings.click();
+    await page.getByRole("combobox",{name:"Chart view",exact:true}).selectOption("multi");
     await shot(id==="spleen" ? "07-spleen-dual" : "08-thymus-dual");
-    await btn("Spatial view").click();
+    await page.getByRole("combobox",{name:"Chart view",exact:true}).selectOption("spatial");
     await shot(id==="spleen" ? "05-spleen" : "06-thymus");
     await btn("Protein").click();
     const features=Object.keys(newSlice.features.Protein);
@@ -189,17 +199,17 @@ try {
     await page.mouse.click(b.x+b.width/2+(x0spot-(x0+x1)/2)*k,b.y+b.height/2+(y0spot-(y0+y1)/2)*k);
     assert.equal(await details.locator("strong").innerText(),id0);
     assert.equal(await details.locator(".property b").last().innerText(),String(newSlice.features.Protein[feature][0]));
-    await btn("Multi-view").click();
+    await page.getByRole("combobox",{name:"Chart view",exact:true}).selectOption("multi");
     await btn("Zoom in").click();
-    assert.deepEqual(await page.locator("canvas").evaluateAll(cs=>cs.map(c=>c.dataset.zoom)),["1.25","1.25"]);
+    assert.deepEqual(await plots.evaluateAll(cs=>cs.map(c=>c.dataset.zoom)),["1.25","1.25"]);
   }
   await selector.selectOption("hln");
   await page.waitForURL("**/#/workspace/hln");
-  assert.equal(await canvas.getAttribute("data-feature"),dataset.default.RNA);
+  assert.equal(await canvas.getAttribute("data-feature"),"CD74");
   await btn("切换到中文").click();
   await page.reload();
   await btn("Switch to English").click();
-  await nav("Methods");
+  await page.goto(new URL("#/methods",url.endsWith("/")?url:url+"/").toString());
   await page.getByRole("heading", { name: "Methods & workflow" }).waitFor();
   await shot("09-methods", true);
   for (const [width, height] of [
@@ -208,7 +218,7 @@ try {
     [390, 844],
   ]) {
     await page.setViewportSize({ width, height });
-    for (const p of ["Home", "Datasets", "Methods", "Workspace"]) {
+    for (const p of ["Home", "Datasets", "Learn", "Workspace"]) {
       await nav(p);
       await page.getByRole("navigation").getByRole("link",{name:p,exact:true})
         .and(page.locator('[aria-current="page"]')).waitFor();
@@ -309,7 +319,7 @@ try {
     await action("Reset view");
     await action("Protein");
     await hold();
-    await action("Multi-view");
+    await demo.getByRole("combobox",{name:"Chart view",exact:true}).selectOption("multi");
     await hold();
     await action("切换到中文");
     await hold();

@@ -1,0 +1,64 @@
+name: spatialomics-studio
+
+x-runtime: &runtime
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  frontend:
+    <<: *runtime
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${STUDIO_HTTP_PORT:-8080}:8080"
+    tmpfs:
+      - /tmp:size=64m,nosuid,nodev,noexec,mode=1777
+    mem_limit: 256m
+    cpus: "0.5"
+    pids_limit: 48
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  backend:
+    <<: *runtime
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    init: true
+    environment:
+      STUDIO_COMPUTE_SECONDS: ${STUDIO_COMPUTE_SECONDS:-120}
+      STUDIO_QUEUE_LENGTH: ${STUDIO_QUEUE_LENGTH:-2}
+      STUDIO_QUEUE_SECONDS: ${STUDIO_QUEUE_SECONDS:-18}
+    volumes:
+      - type: bind
+        source: ${STUDIO_SOURCE_DIR:-./data/public-raw}
+        target: /sources
+        read_only: true
+        bind:
+          create_host_path: false
+    tmpfs:
+      - /tmp:size=128m,nosuid,nodev,noexec,mode=1777
+      - /cache/numba:size=256m,nosuid,nodev,mode=1777
+    mem_limit: ${STUDIO_BACKEND_MEMORY:-6g}
+    cpus: "${STUDIO_BACKEND_CPUS:-2}"
+    pids_limit: 128
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4).close()"]
+      interval: 30s
+      timeout: 5s
+      start_period: 45s
+      retries: 3

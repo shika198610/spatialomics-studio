@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sklearn.metrics import adjusted_rand_score, normalized_mutual_info_score
 from threadpoolctl import threadpool_limits
 
-from backend import analysis
+from backend import analysis, interpret
 from backend.adapters import adapter_for
 from backend.datasets import browse_path, load_modality, metadata, modality_spec, positions, source_key
 from backend.registry import AnalysisError, FACTS, RAW, SPECS, local_directory, modalities, register_local
@@ -28,14 +28,14 @@ from backend.task_status import TOKEN, current, stage, step_done, steps, tasks
 from backend.local_import import guard, router as local_router
 from backend.preview import generate_preview, preview_metadata
 
-app = FastAPI(title="SpatialOmics Studio", version="0.4.0")
+app = FastAPI(title="SpatialOmics Studio", version="0.5.1")
 app.state.raw_dir = Path(os.environ.get("STUDIO_RAW_DIR", RAW)).resolve()
 register_local(app.state.raw_dir)
 app.include_router(local_router)
 COMPUTE = Lock()
 SOURCE_DIR = Path(__file__).parent
 ENGINE_REVISION = hashlib.sha256(b"".join((SOURCE_DIR / name).read_bytes()
-    for name in ("registry.py", "datasets.py", "adapters.py", "analysis.py", "main.py"))).hexdigest()
+    for name in ("registry.py", "datasets.py", "adapters.py", "analysis.py", "interpret.py", "main.py"))).hexdigest()
 SOFTWARE = {name: version(name) for name in ("numpy", "scipy", "scikit-learn", "umap-learn", "h5py", "numba")}
 
 
@@ -73,10 +73,41 @@ class ClusterRequest(ClusterParameters):
     modality: str | None = Field(default=None, min_length=1, max_length=48)
 
 
+class SourceFeature(DatasetRequest):
+    modality: str = Field(min_length=1,max_length=48)
+    column: int = Field(ge=0,lt=300_000)
+
+
+class FeatureSearch(DatasetRequest):
+    modality: str = Field(min_length=1, max_length=48)
+    query: str = Field(default="", max_length=120)
+    offset: int = Field(default=0, ge=0)
+
+
+class SummaryRequest(DatasetRequest):
+    modality: str = Field(min_length=1,max_length=48)
+    limit: Literal[10,20,50] = 20
+    query: str = Field(default="",max_length=120)
+
+
+class PartitionSummary(SummaryRequest):
+    labels: list[int] = Field(min_length=1,max_length=15_000)
+    position_ids: list[str] = Field(min_length=1,max_length=15_000)
+    groups: int = Field(ge=2,le=15)
+    cluster: int = Field(ge=0,lt=15)
+
+
+class RegionSummary(SummaryRequest):
+    region: list[str] = Field(min_length=1,max_length=15_000)
+
+
 def configuration(operation, request):
     available = tuple(modalities(request.dataset))
     result = request.model_dump()
     if operation == "preprocess":
+        return result
+    if operation in {"feature","feature-search","features","region"}:
+        adapter_for(modality_spec(request.dataset,request.modality)["type"])
         return result
 
     if operation == "compare":
@@ -153,7 +184,13 @@ def compute(operation, key, parameters):
     start = perf_counter()
     config = SimpleNamespace(**json.loads(parameters))
     tissue = positions(key)
-    if operation == "preprocess":
+    if operation == "feature-search":
+        return interpret.search(key, config)
+    if operation == "feature":
+        result = interpret.detail(key, config, tissue)
+    elif operation in {"features","region"}:
+        result = interpret.summarize(key, config, tissue)
+    elif operation == "preprocess":
         selected = tuple(modalities(config.dataset))
         steps(len(selected)+1)
         prepared = {}
@@ -192,7 +229,8 @@ def compute(operation, key, parameters):
                               "ari": adjusted_rand_score(a["labels"], b["labels"]),
                               "nmi": normalized_mutual_info_score(a["labels"], b["labels"])})
         result = {"results": results, "agreement": agreement}
-    return {"operation": operation, "configuration": vars(config), "positions": tissue.ids,
+    disclosed = {name:value for name,value in vars(config).items() if name not in {"labels","position_ids","region"}}
+    return {"operation": operation, "configuration": disclosed, "positions": tissue.ids,
             "dataset_info": metadata(config.dataset, key.root), "engine_revision": ENGINE_REVISION,
             "software": SOFTWARE, "compute_ms": round((perf_counter()-start)*1000, 2), **result}
 
@@ -204,7 +242,8 @@ def handle(operation, config, task_id=None):
         effective = configuration(operation, config)
         parameters = json.dumps(effective, sort_keys=True, allow_nan=False)
         if task_id is not None:
-            if not TOKEN.fullmatch(task_id) or not (task := tasks.create(task_id,operation,effective)):
+            display = {name:value for name,value in effective.items() if name not in {"labels","position_ids","region"}}
+            if not TOKEN.fullmatch(task_id) or not (task := tasks.create(task_id,operation,display)):
                 raise AnalysisError("task_unavailable", "The task identifier is invalid, in use or the queue is full.")
         while not COMPUTE.acquire(timeout=.12):
             if task and tasks.cancelled(task):
@@ -256,7 +295,7 @@ def cancel_task(task_id: str):
 
 @app.get("/api/health")
 def health():
-    return {"status": "ready", "version": app.version}
+    return {"status": "ready", "version": app.version, "engine_revision":ENGINE_REVISION}
 
 
 @app.get("/api/datasets")
@@ -352,4 +391,24 @@ def clustering(config: ClusterRequest, x_studio_task: str | None = Header(defaul
 @app.post("/api/compare")
 def compare(config: CompareRequest, x_studio_task: str | None = Header(default=None)):
     return handle("compare", config, x_studio_task)
+
+
+@app.post("/api/features")
+def features(config: PartitionSummary, x_studio_task: str | None = Header(default=None)):
+    return handle("features",config,x_studio_task)
+
+
+@app.post("/api/feature")
+def feature(config: SourceFeature, x_studio_task: str | None = Header(default=None)):
+    return handle("feature",config,x_studio_task)
+
+
+@app.post("/api/feature-search")
+def feature_search(config: FeatureSearch, x_studio_task: str | None = Header(default=None)):
+    return handle("feature-search", config, x_studio_task)
+
+
+@app.post("/api/region")
+def region(config: RegionSummary, x_studio_task: str | None = Header(default=None)):
+    return handle("region",config,x_studio_task)
 

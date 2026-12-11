@@ -4,6 +4,7 @@ import { useText } from "./i18n";
 import type { Algorithm, Config, RequestError, Weights } from "./analysisApi";
 import { useModalityName, type Dataset } from "./datasets";
 import { NumericParameter } from "./NumericParameter";
+import { publicDemo } from "./deployment";
 
 export function Field({label, children}: {label: string; children: ReactNode}) {
   return <label className="analysis-field"><span>{label}</span>{children}</label>;
@@ -32,7 +33,7 @@ export function Weight({dataset, value, change, onGesture}: {
 
   // A single slider suffices for a pair; larger configurations expose every block.
   const sliders=modes.length===2?modes.slice(0,1):modes;
-  return <div className="weight-control">
+  return <div className="weight-control" data-guide="weights">
     {sliders.map(m=><NumericParameter key={m} label={t(name(m)+" weight",name(m)+" 权重")}
       min={0} max={100} unit="%" value={Math.round(value[m]*100)} onGesture={onGesture}
       onChange={next=>shift(m,next/100)}/>)}
@@ -55,14 +56,16 @@ export function ModelFields({config, change, onGesture}: {
       <select className="select-feature" value={config.algorithm}
         onChange={e=>change({...config, algorithm: e.target.value as Algorithm})}>
         <option value="kmeans">K-means</option>
-        <option value="spectral">{t("Spectral clustering","谱聚类")}</option>
+        <option value="spectral" disabled={publicDemo}>{publicDemo?t("Spectral clustering · local edition","谱聚类 · 本地版"):t("Spectral clustering","谱聚类")}</option>
       </select>
     </Field>
-    <NumericParameter label={t("Clusters","聚类数量")} min={2} max={15} value={config.clusters}
-      onChange={clusters=>change({...config,clusters})} onGesture={onGesture}/>
+    <div data-guide="clusters"><NumericParameter label={t("Clusters","聚类数量")} min={2} max={15} value={config.clusters}
+      hint={t("Sets the number of groups the algorithm will assign.","设置算法将划分的组数。")}
+      onChange={clusters=>change({...config,clusters})} onGesture={onGesture}/></div>
     <details className="analysis-advanced">
       <summary>{t("Advanced parameters","高级参数")}</summary>
       <NumericParameter label={t("Random seed","随机种子")} min={0} max={2147483647} value={config.seed}
+        hint={t("Reuse the seed and settings to reproduce initialization.","复用同一随机种子和配置可复现初始化。")}
         slider={false} onChange={seed=>change({...config,seed})}/>
       {config.algorithm==="spectral" && <NumericParameter label={t("Spectral neighbors (K)","谱聚类邻居数 (K)")}
         hint={t("Neighbors used to build the affinity graph.","用于构建相似度图的邻居数。")}
@@ -75,7 +78,12 @@ export function useErrorMessage() {
   const t=useText();
   return (code: string) => ({
     offline: t("Analysis service is not connected.","分析服务未连接。"),
-    source_missing: t("Full matrices are missing. Run scripts/download_data.py.","缺少完整矩阵。请运行 scripts/download_data.py。"),
+    source_missing: publicDemo?t("Full matrices are temporarily unavailable.","完整矩阵暂不可用。"):
+      t("Full matrices are missing. Run scripts/download_data.py.","缺少完整矩阵。请运行 scripts/download_data.py。"),
+    server_busy: t("The analysis service is busy. Please retry shortly.","分析服务繁忙，请稍后重试。"),
+    compute_timeout: t("The calculation exceeded the service time limit.","计算超过服务时间限制。"),
+    server_unavailable: t("The analysis service is temporarily unavailable.","分析服务暂不可用。"),
+    algorithm_unavailable: t("Spectral clustering is available in the full local edition.","谱聚类可在本地完整版使用。"),
     source_invalid: t("Source verification failed. Check the release files and checksums.","源数据核验失败。请检查发布文件与摘要。"),
     disconnected_graph: t("More graph components than requested clusters. Increase K or the cluster count.","图的连通分量多于目标簇数。请增大 K 或聚类数量。"),
     clustering_failed: t("Clustering failed with these parameters.","当前参数下聚类失败。"),

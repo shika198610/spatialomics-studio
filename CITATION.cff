@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use SpatialOmics Studio, cite the software version and the original dataset records."
+type: software
+title: SpatialOmics Studio
+authors:
+  - name: SpatialOmics Studio contributors
+version: 1.0.0
+date-released: 2026-12-11
+license: MIT
+repository-code: https://github.com/shika198610/spatialomics-studio
+abstract: "A course research software project for spatial multi-omics exploration, analysis, and visualization."
+keywords:
+  - spatial multi-omics
+  - scientific visualization
+  - spatial transcriptomics

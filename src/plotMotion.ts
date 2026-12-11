@@ -12,7 +12,7 @@ export const graphTones = {a:"#a34d1d",shared:"#08766f",b:"#744aa6"};
 const graphNeighborColor="#0e7490", graphPointColor="#798fa3";
 type RGB = [number,number,number];
 type Tween = {from: number; to: number; start: number; duration: number};
-type Edge = {from: number; to: number; opacity: Tween; length: Tween; color: string};
+type Edge = {from: number; to: number; opacity: Tween; length: Tween; color: string; local: boolean};
 type Node = {color: string; emphasis: Tween};
 type ClusterColors = {from: readonly RGB[]; to: readonly RGB[]; progress: Tween};
 const still=(value: number): Tween=>({from:value,to:value,start:0,duration:0});
@@ -62,9 +62,10 @@ export function createPlotMotion() {
         for (const [id,node] of nodes) if (!neighbors.has(id))
           node.emphasis=retarget(node.emphasis,0,time,reduce?0:210);
         for (const [from,to] of next?.edges??[]) {
-          const key=`${from}:${to}`, prior=edges.get(key), tone=next?.tones?.get(to);
+          const local=!!next?.neighbors;
+          const key=`${local?"local":"overview"}:${from}:${to}`, prior=edges.get(key), tone=next?.tones?.get(to);
           visible.add(key);
-          edges.set(key,{from,to,color:tone?graphTones[tone]:next?.neighbors?graphNeighborColor:"#44637c",
+          edges.set(key,{from,to,local,color:tone?graphTones[tone]:local?graphNeighborColor:"#44637c",
             opacity:retarget(prior?.opacity??still(0),1,time,reduce?0:245),
             length:retarget(prior?.length??still(next?.neighbors?0:1),1,time,reduce?0:245)});
         }
@@ -93,7 +94,7 @@ export function createPlotMotion() {
         const alpha=sample(edge.opacity,time);
         const changing=active(edge.opacity,time)||active(edge.length,time);
         moving ||= changing;
-        if (alpha>0) lines.push({from:edge.from,to:edge.to,color:edge.color,alpha,length:sample(edge.length,time)});
+        if (alpha>0) lines.push({from:edge.from,to:edge.to,color:edge.color,local:edge.local,alpha,length:sample(edge.length,time)});
         else if (!changing) edges.delete(key);
       }
       const neighbors=new Map<number,{color:RGB; strength:number}>();
@@ -119,7 +120,7 @@ export function createPlotMotion() {
           const neighbor=neighbors.get(id), strength=neighbor?.strength??0, glow=hoveredNodes.get(id)??0;
           const base=neighbor?blend(baseRgb,neighbor.color,strength):baseRgb;
           return {color:neighbor||glow?cssColor(glow?blend(base,hoverRgb,glow):base):graphPointColor,
-            alpha:1-dim*0.71*(1-Math.max(strength,glow))};
+            alpha:1-dim*0.84*(1-Math.max(strength,glow)), strength};
         }};
     },
   };

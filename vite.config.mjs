@@ -8,6 +8,7 @@ const proxy = {
 };
 
 export default defineConfig({
+  define: { __STUDIO_PUBLIC_DEMO__: JSON.stringify(process.env.STUDIO_PUBLIC_DEMO === "1") },
   server: {
     proxy,
     watch: {

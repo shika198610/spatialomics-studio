@@ -195,9 +195,12 @@ try {
   await completed();
   await combo("Analysis modality").selectOption("Fusion");
   await completed();
+  await page.locator(".feature-inspector").getByText(/eligible source features/).waitFor();
   const slider=field("RNA weight","slider");
   const weight=await slider.boundingBox();
   const before=requests.length;
+  const clusteringRequests=()=>requests.filter(request=>request.url.endsWith("/api/clustering"));
+  const beforeClustering=clusteringRequests().length;
   await page.mouse.move(weight.x+weight.width*.55,weight.y+weight.height/2);
   await page.mouse.down();
   await page.mouse.move(weight.x+weight.width*.73,weight.y+weight.height/2,{steps:6});
@@ -209,8 +212,8 @@ try {
   await capture("05-weight-drag");
   await page.mouse.up();
   await completed();
-  assert.equal(requests.length,before+1);
-  assert.ok(Math.abs(requests.at(-1).body.weights.RNA-Number(picked)/100)<1e-10);
+  assert.equal(clusteringRequests().length,beforeClustering+1);
+  assert.ok(Math.abs(clusteringRequests().at(-1).body.weights.RNA-Number(picked)/100)<1e-10);
 
   // Keep a real older response in flight beyond a newer request, then release it.
   let unblock, oldArrived;
@@ -231,18 +234,18 @@ try {
   unblock();
   await page.unrouteAll({behavior:"wait"});
   await page.locator(".cluster-swatches").first().getByText("7",{exact:true}).waitFor();
-  assert.equal(await page.locator(".cluster-swatches").first().locator(":scope > span").count(),7);
+  assert.equal(await page.locator(".cluster-swatches").first().locator(":scope > :is(span, button)").count(),7);
   await capture("06-clusters-autoupdate");
 
   await page.route("**/api/clustering",route=>route.fulfill({status:503,json:{detail:{code:"clustering_failed"}}}));
   await field("Clusters","slider").fill("8");
   await page.getByRole("alert").getByText("Clustering failed with these parameters.",{exact:true}).waitFor();
-  assert.equal(await page.locator(".cluster-swatches").first().locator(":scope > span").count(),7);
+  assert.equal(await page.locator(".cluster-swatches").first().locator(":scope > :is(span, button)").count(),7);
   await capture("07-previous-result-on-error");
   await page.unroute("**/api/clustering");
   await button("Retry analysis").click();
   await completed();
-  assert.equal(await page.locator(".cluster-swatches").first().locator(":scope > span").count(),8);
+  assert.equal(await page.locator(".cluster-swatches").first().locator(":scope > :is(span, button)").count(),8);
 
   await button("Compare").click();
   await completed();

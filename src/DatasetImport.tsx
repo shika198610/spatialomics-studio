@@ -4,6 +4,7 @@ import {readTask,type RequestError,type TaskState} from "./analysisApi";
 import {type Dataset,useRefreshCatalog,workspaceHref} from "./datasets";
 import {useText} from "./i18n";
 import {TaskFeedback,useElapsed} from "./TaskFeedback";
+import {guideAction} from "./Guide";
 
 type Options={token:string;types:Record<string,{label:[string,string];states:string[]}>;limit_bytes:number;limit_files:number};
 type Entry={file:File;key:string;modality:string;id:string;state:string;mark:string;kind:"matrix"|"columns";keyAxis:string;flip:boolean;x:string;y:string;obs:string};
@@ -130,6 +131,7 @@ export function DatasetImport({onClose}:{onClose:()=>void}) {
           if (current.status==="failed"||current.status==="cancelled") throw current.error??{code:"upload_session"};
           if (current.status==="completed"&&current.result) {
             await refresh();
+            guideAction("import-ready");
             location.hash=workspaceHref(current.result.dataset);
             onClose();
             return;
@@ -163,8 +165,11 @@ export function DatasetImport({onClose}:{onClose:()=>void}) {
     <form onSubmit={submit}>
       <p>{t("Files stay on this computer. Use one H5AD or paired files with identical position IDs and coordinates.",
         "文件保存在本机。支持单个 H5AD，或位点 ID 与坐标一致的配对文件。")}</p>
+      <p><a href="/examples/teaching-rna-counts.h5ad" download className="text-link">
+        {t("Download synthetic teaching RNA H5AD","下载合成教学 RNA H5AD")}</a>{" "}
+        {t("Use RNA, counts before total scaling, and obsm/spatial.","请选择 RNA、全量归一前计数，坐标使用 obsm/spatial。")}</p>
       {!options&&!error&&<p role="status">{t("Connecting to the local analysis service…","正在连接本地分析服务…")}</p>}
-      <fieldset disabled={working||!options}>
+      <fieldset disabled={working||!options} data-guide="import-files">
         <label className="file-drop" data-hover={hover||undefined} onDragOver={event=>{event.preventDefault();setHover(true);}}
           onDragLeave={()=>setHover(false)} onDrop={event=>{event.preventDefault();setHover(false);addFiles(event.dataTransfer.files);}}>
           <FileUp size={20}/><span>{t("Choose or drop H5AD files","选择或拖入 H5AD 文件")}</span>

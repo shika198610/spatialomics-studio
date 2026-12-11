@@ -1,0 +1,141 @@
+{
+  "checks": {
+    "hln": {
+      "positions": 3484,
+      "valid_partitions": 42,
+      "jaccard_configurations": 18,
+      "local_nodes": 25,
+      "local_directed_edges": 149
+    },
+    "spleen": {
+      "positions": 2568,
+      "valid_partitions": 44,
+      "jaccard_configurations": 18,
+      "local_nodes": 25,
+      "local_directed_edges": 146
+    },
+    "thymus": {
+      "positions": 4697,
+      "valid_partitions": 34,
+      "jaccard_configurations": 18,
+      "local_nodes": 25,
+      "local_directed_edges": 137
+    },
+    "brain-atac": {
+      "positions": 9215,
+      "valid_partitions": 31,
+      "jaccard_configurations": 18,
+      "local_nodes": 25,
+      "local_directed_edges": 115
+    },
+    "brain-h3k27ac": {
+      "positions": 9370,
+      "valid_partitions": 38,
+      "jaccard_configurations": 18,
+      "local_nodes": 25,
+      "local_directed_edges": 113
+    },
+    "brain-h3k4me3": {
+      "positions": 9548,
+      "valid_partitions": 38,
+      "jaccard_configurations": 18,
+      "local_nodes": 25,
+      "local_directed_edges": 114
+    }
+  },
+  "reference_labels": {
+    "hln": {
+      "status": "no_verified_external_labels",
+      "observation_fields": {
+        "RNA": [
+          "_index"
+        ],
+        "Protein": [
+          "_index"
+        ]
+      },
+      "released_candidate": {
+        "sha256": "3df1d6430fe515adff7f6d9842bd28646232ccaaf9a406548a9f97cb5f142b63",
+        "rows": 3484,
+        "classes": 10,
+        "ids_present": false,
+        "status": "no_verified_mapping_from_number_only_file"
+      }
+    },
+    "spleen": {
+      "status": "no_verified_external_labels",
+      "observation_fields": {
+        "RNA": [
+          "_index"
+        ],
+        "Protein": [
+          "_index"
+        ]
+      }
+    },
+    "thymus": {
+      "status": "no_verified_external_labels",
+      "observation_fields": {
+        "RNA": [
+          "__categories",
+          "_index",
+          "orig.ident",
+          "x",
+          "y"
+        ],
+        "Protein": [
+          "__categories",
+          "_index",
+          "orig.ident",
+          "x",
+          "y"
+        ]
+      }
+    },
+    "brain-atac": {
+      "status": "no_verified_external_labels",
+      "observation_fields": {
+        "RNA": [
+          "_index"
+        ],
+        "ATAC": [
+          "_index"
+        ]
+      },
+      "ucsc_candidate": {
+        "url": "https://cells.ucsc.edu/brain-spatial-omics/p22-atac/meta.tsv",
+        "sha256": "ba71b713d2bf2a55b60dece4bcfd03feddc57cac5526f4930038a7432bee9ce6",
+        "fields": [
+          "RNA_clusters",
+          "ATAC_clusters"
+        ],
+        "rows": 9215,
+        "matched_id_count": 9215,
+        "exact_id_set_match": true,
+        "status": "predicted_clusters_only"
+      }
+    },
+    "brain-h3k27ac": {
+      "status": "no_verified_external_labels",
+      "observation_fields": {
+        "RNA": [
+          "_index"
+        ],
+        "H3K27ac": [
+          "_index"
+        ]
+      }
+    },
+    "brain-h3k4me3": {
+      "status": "no_verified_external_labels",
+      "observation_fields": {
+        "RNA": [
+          "_index"
+        ],
+        "H3K4me3": [
+          "_index"
+        ]
+      }
+    }
+  }
+}

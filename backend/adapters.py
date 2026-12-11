@@ -8,7 +8,6 @@ import h5py
 import numpy as np
 from scipy import sparse
 from sklearn.decomposition import PCA, TruncatedSVD
-from sklearn.utils.sparsefuncs import inplace_csr_column_scale, inplace_csr_row_scale
 
 from backend.registry import AnalysisError
 
@@ -79,6 +78,19 @@ def pca_scores(matrix, limit):
     if not scores.shape[1] or not np.isfinite(scores).all():
         raise AnalysisError("degenerate_features", "PCA returned no finite, nonconstant components.")
     return scores, float(model.explained_variance_ratio_[keep].sum())
+
+
+def scale_sparse_rows(matrix, scale):
+    for start in range(0,matrix.shape[0],128):
+        end=min(start+128,matrix.shape[0])
+        offsets=matrix.indptr[start:end+1]
+        matrix.data[offsets[0]:offsets[-1]] *= scale[start:end].repeat(np.diff(offsets))
+
+
+def scale_sparse_columns(matrix, scale):
+    for start in range(0,matrix.nnz,262_144):
+        end=min(start+262_144,matrix.nnz)
+        matrix.data[start:end] *= scale[matrix.indices[start:end]]
 
 
 class H5ADAdapter:
@@ -206,8 +218,8 @@ class ATACAdapter(H5ADAdapter):
         scale = np.divide(10_000, total, out=np.zeros_like(total), where=total > 0)
         idf = np.log1p(n / prevalence[eligible])
         transformed = counts[:, eligible].astype(np.float32, copy=False)
-        inplace_csr_row_scale(transformed, scale.astype(np.float32))
-        inplace_csr_column_scale(transformed, idf.astype(np.float32))
+        scale_sparse_rows(transformed, scale.astype(np.float32))
+        scale_sparse_columns(transformed, idf.astype(np.float32))
         np.log1p(transformed.data, out=transformed.data)
         model = TruncatedSVD(n_components=dimensions, n_iter=7, random_state=self.SEED)
         scores = model.fit_transform(transformed)
@@ -257,7 +269,7 @@ class HistoneAdapter(H5ADAdapter):
         total = np.asarray(counts.sum(axis=1, dtype=np.float64)).ravel()
         depth_scale = np.divide(10_000, total, out=np.zeros_like(total), where=total > 0)
         transformed = counts[:, retained].astype(np.float32, copy=False)
-        inplace_csr_row_scale(transformed, depth_scale.astype(np.float32))
+        scale_sparse_rows(transformed, depth_scale.astype(np.float32))
         np.log1p(transformed.data, out=transformed.data)
         mean = np.asarray(transformed.mean(axis=0)).ravel()
         variance = np.asarray(transformed.power(2).mean(axis=0)).ravel() - mean**2

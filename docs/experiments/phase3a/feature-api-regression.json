@@ -1,0 +1,134 @@
+[
+  {
+    "dataset": "hln",
+    "modality": "RNA",
+    "positions": 3484,
+    "features": 18085,
+    "eligible": 18054,
+    "summary_ms": 110.9,
+    "cached_ms": 14.5,
+    "column_ms": 12.4,
+    "region_ms": 122.2
+  },
+  {
+    "dataset": "hln",
+    "modality": "Protein",
+    "positions": 3484,
+    "features": 31,
+    "eligible": 31,
+    "summary_ms": 60.3,
+    "cached_ms": 14.2,
+    "column_ms": 19.2,
+    "region_ms": 21.8
+  },
+  {
+    "dataset": "spleen",
+    "modality": "RNA",
+    "positions": 2568,
+    "features": 32285,
+    "eligible": 17808,
+    "summary_ms": 406.2,
+    "cached_ms": 11.0,
+    "column_ms": 31.7,
+    "region_ms": 110.9
+  },
+  {
+    "dataset": "spleen",
+    "modality": "Protein",
+    "positions": 2568,
+    "features": 21,
+    "eligible": 21,
+    "summary_ms": 33.3,
+    "cached_ms": 11.8,
+    "column_ms": 13.8,
+    "region_ms": 30.3
+  },
+  {
+    "dataset": "thymus",
+    "modality": "RNA",
+    "positions": 4697,
+    "features": 23622,
+    "eligible": 23622,
+    "summary_ms": 288.3,
+    "cached_ms": 15.7,
+    "column_ms": 21.5,
+    "region_ms": 99.8
+  },
+  {
+    "dataset": "thymus",
+    "modality": "Protein",
+    "positions": 4697,
+    "features": 51,
+    "eligible": 51,
+    "summary_ms": 55.8,
+    "cached_ms": 14.3,
+    "column_ms": 16.8,
+    "region_ms": 21.3
+  },
+  {
+    "dataset": "brain-atac",
+    "modality": "RNA",
+    "positions": 9215,
+    "features": 22803,
+    "eligible": 22803,
+    "summary_ms": 567.0,
+    "cached_ms": 24.0,
+    "column_ms": 37.7,
+    "region_ms": 138.9
+  },
+  {
+    "dataset": "brain-atac",
+    "modality": "ATAC",
+    "positions": 9215,
+    "features": 70152,
+    "eligible": 70152,
+    "summary_ms": 1228.2,
+    "cached_ms": 24.2,
+    "column_ms": 45.7,
+    "region_ms": 376.6
+  },
+  {
+    "dataset": "brain-h3k27ac",
+    "modality": "RNA",
+    "positions": 9370,
+    "features": 23342,
+    "eligible": 23342,
+    "summary_ms": 769.2,
+    "cached_ms": 24.7,
+    "column_ms": 208.0,
+    "region_ms": 218.6
+  },
+  {
+    "dataset": "brain-h3k27ac",
+    "modality": "H3K27ac",
+    "positions": 9370,
+    "features": 49615,
+    "eligible": 49615,
+    "summary_ms": 758.4,
+    "cached_ms": 43.3,
+    "column_ms": 55.6,
+    "region_ms": 165.4
+  },
+  {
+    "dataset": "brain-h3k4me3",
+    "modality": "RNA",
+    "positions": 9548,
+    "features": 22683,
+    "eligible": 22683,
+    "summary_ms": 672.1,
+    "cached_ms": 22.3,
+    "column_ms": 40.6,
+    "region_ms": 161.0
+  },
+  {
+    "dataset": "brain-h3k4me3",
+    "modality": "H3K4me3",
+    "positions": 9548,
+    "features": 46285,
+    "eligible": 46285,
+    "summary_ms": 783.5,
+    "cached_ms": 47.4,
+    "column_ms": 33.6,
+    "region_ms": 222.5
+  }
+]

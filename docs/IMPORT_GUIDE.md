@@ -1,6 +1,10 @@
-# 本地 H5AD 导入 · v0.4
+# 本地 H5AD 导入 · v0.5.1
 
 ## 在浏览器导入
+
+导入器内提供可下载的合成 RNA 教学文件。其 48 个示例位点及 12 个模拟特征只用于学习字段映射与校验。可运行 `.venv/Scripts/python.exe scripts/make_import_example.py` 再生成。使用 RNA、全量归一前计数、坐标路径 `obsm/spatial`，以及默认 AnnData 位点索引。
+
+新导入的配对数据沿用同一套完整矩阵特征统计、ROI、历史与导出功能。图像和表格导出在浏览器本地执行。历史结果按已登记的源文件和位点版本验证。[高级分析](ADVANCED_ANALYSIS.md) · [导出指南](EXPORT_GUIDE.md)
 
 启动本地前端和分析服务。在 **Datasets → Import dataset** 选择或拖入 H5AD，填写名称、物种、组织和技术。逐文件选择模态、确认源矩阵状态，并按需展开 **Coordinate and position fields** 指定坐标、轴顺序及位点 ID 字段。组学 ID 需唯一，组蛋白修饰需指定标记。
 

@@ -86,7 +86,7 @@ try {
   assert.equal(await page.locator(".spot-details .property b").last().textContent(),String(data.features.ATAC[feature][0]));
   await page.getByText("Published peak counts (X)",{exact:false}).waitFor();
   await shot("02-atac-explore");
-  await btn("Multi-view").click();
+  await combo("Chart view").selectOption("multi");
   assert.equal(await page.locator(".workbench canvas").count(),2);
   await page.getByRole("button",{name:"Zoom in",exact:true}).first().click();
   assert.deepEqual(await page.locator(".workbench canvas").evaluateAll(cs=>cs.map(c=>c.dataset.zoom)),["1.25","1.25"]);
@@ -112,7 +112,7 @@ try {
   await complete();
   await combo("Analysis modality").selectOption("ATAC");
   await complete();
-  await page.getByText("UMAP",{exact:true}).waitFor();
+  await page.locator(".plot-header").getByText("UMAP",{exact:true}).waitFor();
   await shot("05-atac-clustering");
   await btn("Compare").click();
   await complete();
@@ -125,7 +125,8 @@ try {
   await page.getByRole("heading",{name:"结果比较",exact:true}).waitFor();
   await shot("08-atac-cn");
   await btn("Switch to English").click();
-  await btn("Guided analysis").click();
+  await btn("Task tutorials").click();
+  await page.getByRole("link",{name:"Open analysis checklist"}).click();
   await btn("Next").click();
   await btn("Prepare full matrices").click();
   await complete();
@@ -151,7 +152,7 @@ try {
   if (values.local) {
     await page.goto(`${url}/#/workspace/${values.local}`);
     await canvas().waitFor();
-    assert.equal(await btn("Multi-view").count(),0);
+    assert.equal(await combo("Chart view").locator("option").count(),1);
     await btn("Clustering").click();
     await complete();
     await page.getByText("UMAP",{exact:true}).waitFor();

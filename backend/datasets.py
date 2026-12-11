@@ -78,7 +78,7 @@ def modality_spec(dataset, modality):
     return entry
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=2)
 def load_modality(key, modality):
     descriptor = modality_spec(key.dataset, modality)
     adapter = adapter_for(descriptor["type"])
@@ -109,8 +109,15 @@ def metadata(dataset, root):
         availability[name] = {"type": descriptor["type"], "status": state,
                               "input_state": descriptor["input_state"], "preprocessing": descriptor["preprocessing"]}
     return {"dataset": dataset, "name": entry["name"][0], "source_doi": entry["release_doi"],
+            "spatial_version": spatial_version(source_key(dataset,root)),
             "source_sha256": {m: item["sha256"] for m, item in entries.items()},
             "ready": any(m["status"] == "ready" for m in availability.values()),
             "modalities": availability, "reference_labels": entry["reference_labels"],
             **FACTS[dataset]}
+
+
+@lru_cache(maxsize=8)
+def spatial_version(key):
+    with browse_path(key.dataset,key.root).open("rb") as stream:
+        return hashlib.file_digest(stream,"sha256").hexdigest()
 

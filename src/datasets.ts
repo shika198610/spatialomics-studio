@@ -3,6 +3,7 @@ import facts from "./dataset-facts.json";
 import manifest from "./dataset-registry.json";
 import previews from "./dataset-previews.json";
 import { useText } from "./i18n";
+import { publicDemo } from "./deployment";
 
 type Translation = [string, string];
 type DisplayMode = "log" | "linear";
@@ -33,13 +34,14 @@ export function makeRegistry(config: Record<string,DatasetConfig>, traits: Recor
       source: entry.release_doi ? "https://doi.org/" + entry.release_doi : "",
       species: entry.species ?? entry.tissue.map(label=>label.split(" · ")[0]) as Translation,
       modalities: entry.modalities.map(m => m.id), description,
+      modalityKinds:Object.fromEntries(entry.modalities.map(m=>[m.id,{id:m.type,name:traits[m.type]?.name??description[m.id].name}])),
     };
   });
 }
 
 export type DatasetId = string;
 export const defaultDataset = manifest.default_dataset;
-export const releaseVersion = "v0.4";
+export const releaseVersion = "v1.0.0";
 export const workspaceHref = (id: DatasetId) => "#/workspace/" + id;
 export const datasets = makeRegistry(
   manifest.datasets as unknown as Record<string,DatasetConfig>,
@@ -56,6 +58,7 @@ export function useLocalCatalog() {
   const [ready, setReady] = useState(false);
   const refresh = useCallback(async(signal?:AbortSignal)=>{
     try {
+      if (publicDemo) return;
       const response=await fetch("/api/local-datasets",{signal,cache:"no-store"});
       if (!response.ok||!response.headers.get("content-type")?.includes("application/json")) return;
       const catalog: {datasets: Record<string,DatasetConfig>; facts: Record<string,DatasetFacts>} = await response.json();

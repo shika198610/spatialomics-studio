@@ -1,5 +1,9 @@
 # SpatialOmics Studio · 项目规划
 
+## v0.5.2 最终体验修订
+
+Phase 3A 科学实验基线为 v0.5.1。v0.5.2 在其上修订学习入口、教程、画布输入、布局和工作台状态作用范围。科学结果、源数据及实验条件继续由原有校验记录标识。v1.0.0 用于正式开源交付。[版本变更](../CHANGELOG.md)
+
 **课题**　空间多组学数据分析与可视化平台的设计与实现  
 **英文名称**　SpatialOmics Studio: An Interactive Platform for Spatial Multi-omics Analysis and Visualization  
 **仓库拟用名**　spatialomics-studio  
@@ -15,7 +19,7 @@
 |Phase 2A · v0.2|三套真实 RNA/ADT 切片、通用注册表与数据切换、首页产品演示和轻量动效|已验收，含 Phase 2A.1，检查点 `v0.2.0`|
 |Phase 2B · v0.3|通用科学计算、引导式分析、自动参数更新、Graph Lab 动效和簇匹配配色|含 Phase 2B.1，检查点 `v0.3.0`|
 |Phase 2C · v0.4|六张真实切片、ATAC 与组蛋白修饰、轻量数据集筛选、本地 H5AD 导入、回归与实测材料|本次交付，待负责人验收|
-|Phase 3A|功能冻结后核验参考标签、开展科学比较实验及准备可复现导出|规划中|
+|Phase 3A|核验参考标签、开展科学比较实验及准备可复现论文材料|已授权执行，负责人 v0.5.1 人工验收待完成|
 |Phase 3 · v1.0|结果导出、运行与部署测试、配置和实验记录、发布准备|规划中|
 |Phase 4 · v1.1|模态可靠性、自适应权重、噪声鲁棒性和消融|可选，须先验收方案 B|
 
@@ -32,5 +36,11 @@
 
 ## 本次验收证据
 
-运行方式、真实截图、测试范围和数据核验结果见 [Phase 2C 阶段报告](PHASE2C_REPORT.md)。[Phase 2B](PHASE2B_REPORT.md) · [Phase 2B.1](PHASE2B1_REPORT.md)。Phase 3A 等待负责人验收后另行启动。
+Phase 2D.1 目标为 v0.5.1，聚焦四模块操作一致性、发现功能、任务教程、科学解释、视觉布局及稳定性回归。[交互规范](INTERACTION_GUIDELINES.md)
+
+Phase 2D 的目标版本为 v0.5，扩展聚类解释、空间区域、邻域一致性、分区多图联动、历史与论文导出，并完善视觉和方法页。Phase 3A 针对已核验坐标与来源开展实验和科学指标评估。[高级分析](ADVANCED_ANALYSIS.md)
+
+运行方式、真实截图和数据核验结果见 [快速启动](../README.zh-CN.md#快速启动) · [实测截图](screenshots/release/) · [数据说明](DATASET.md)。
+
+2026 年 12 月 7 日负责人授权先开展 Phase 3A。科学代码、数据版本与实验参数以校验清单核对。Phase 3A 的工作范围为实验、论文材料和开发者端到端核验。正式发布与 Phase 3B 待另行确认。[论文素材](PAPER_MATERIALS.md) · [图表索引](PAPER_FIGURE_INDEX.md)
 

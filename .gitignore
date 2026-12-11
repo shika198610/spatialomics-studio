@@ -6,4 +6,26 @@ data/raw/
 __pycache__/
 *.log
 .qa/
+.env
+.env.*
+!.env.example
+data/public-raw/
+*.h5ad
+*.h5mu
+!public/examples/teaching-rna-counts.h5ad
+*.pem
+*.key
+SpatialOmics_Paper_Package*.zip
+SpatialOmics_Paper_Package*.sha256
+docs/screenshots/**/*.webm
+docs/screenshots/**/*.mp4
+.pytest_cache/
+.ruff_cache/
+.coverage
+playwright-report/
+test-results/
+id_rsa
+id_ed25519
+*.pfx
+*.p12
 

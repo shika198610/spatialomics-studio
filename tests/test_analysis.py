@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 from pathlib import Path
 import unittest
 from tempfile import TemporaryDirectory
@@ -17,6 +18,12 @@ from backend.registry import AnalysisError, PUBLIC, SPECS, FACTS
 from backend.main import ClusterRequest, CompareRequest, DatasetRequest, GraphRequest, app, configuration, handle
 
 
+source_matrix_required = unittest.skipIf(
+    os.environ.get("STUDIO_SKIP_SOURCE_INTEGRATION") == "1",
+    "requires original source matrices; covered by the full-data integration run",
+)
+
+
 class CoreTests(unittest.TestCase):
     def test_ties_edges_and_affinity(self):
         points=np.array([[0,0],[1,0],[0,1],[0,3]])
@@ -32,6 +39,7 @@ class CoreTests(unittest.TestCase):
         with self.assertRaises(AnalysisError):
             analysis.knn(points,4)
 
+    @source_matrix_required
     def test_graph_prefix_cache_matches_fresh_graphs(self):
         key = source_key("hln")
         analysis.graph.cache_clear()
@@ -96,6 +104,7 @@ class CoreTests(unittest.TestCase):
                 analysis.cluster(("test_components",),"RNA",(),"spectral",2,42,1)
             self.assertEqual(failure.exception.code,"disconnected_graph")
 
+    @source_matrix_required
     def test_full_inputs_and_finite_rank(self):
         for dataset,shape in {"hln":(3484,18085,31),"spleen":(2568,32285,21),"thymus":(4697,23622,51)}.items():
             with self.subTest(dataset=dataset),threadpool_limits(limits=2):
