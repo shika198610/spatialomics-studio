@@ -2,13 +2,13 @@
 
 # SpatialOmics Studio
 
-空间多组学分析与可视化工作台。基于可靠配对的真实空间位点，探索分子表达、比较邻域和聚类，并导出可复现的分析结果。
+空间多组学分析与可视化工作台。在同一张组织切片上比较配对的分子测量，从表达图追踪某个位点的邻域与融合分区，再导出对应的位点和分析参数。
 
-**v1.0.0** · React 19、TypeScript、FastAPI、Docker · [MIT 许可证](LICENSE)
+**[v1.0.0](https://github.com/shika198610/spatialomics-studio/releases/tag/v1.0.0)** · [MIT 许可证](LICENSE)
 
-[在线演示](https://47.76.105.236/) · [快速启动](#快速启动) · [文档](#文档) · [科学方法](docs/ALGORITHMS.md) · [English](README.md)
+[在线演示](https://47.76.105.236/) · **[产品导览](docs/PRODUCT_TOUR.zh-CN.md)** · [文档](#文档) · [快速启动](#快速启动) · [English](README.md)
 
-![空间聚类与 UMAP 工作台](docs/screenshots/release/clustering.png)
+[![真实工作台截图：空间表达、邻域分析、融合聚类和分区重合](docs/screenshots/paper-platform/platform-overview.png)](docs/PRODUCT_TOUR.zh-CN.md)
 
 当前课程演示运行 v0.5.2 产品界面，计划在 **北京时间 2027 年 1 月 10 日 23:00** 停止。演示版支持真实 KNN、K-means、融合、UMAP、解释、比较及导出。本地完整版另外提供 H5AD 导入、数据集归档和谱聚类。
 
@@ -19,7 +19,15 @@
 - **Clustering** 计算单模态和加权融合聚类，在空间图和 UMAP 中定位分区，并从完整矩阵读取聚类代表特征和 ROI 统计。
 - **Compare** 使用空间图、重合热图、桑基图和匹配后差异图比较分区。Learn 提供八项任务教程，分析历史和多格式导出支持复现。
 
-[首页](docs/screenshots/release/home.png) · [数据集](docs/screenshots/release/datasets.png) · [表达](docs/screenshots/release/explore.png) · [图分析](docs/screenshots/release/graph-lab.png) · [结果比较](docs/screenshots/release/compare.png) · [学习指南](docs/screenshots/release/learn.png)
+## 实际操作演示
+
+| 短演示 | 可以看到什么 |
+| --- | --- |
+| [Graph Lab 邻域分析](docs/showcase/02-graph-lab.mp4) | 点选真实位点，调整 K，比较组织坐标与分子表示下的出邻居。 |
+| [Clustering 融合聚类](docs/showcase/03-clustering.mp4) | 对照融合分区在组织坐标与 UMAP 上的形态，查看实测特征。 |
+| [Compare 结果比较](docs/showcase/04-compare.mp4) | 从空间分区进入重合矩阵和桑基图，检查同一批位点在不同分区中的归属。 |
+
+[六段短演示及人淋巴结案例](docs/PRODUCT_TOUR.zh-CN.md) · [教师 5–10 分钟验收指南](docs/COURSE_DEMO.zh-CN.md) · [完整 3 分 08 秒课程录像](docs/showcase/course-demo.mp4)
 
 ## 数据
 
@@ -35,6 +43,10 @@
 | 小鼠脑 P22 | 9,548 | RNA + H3K4me3 | [mTopic v2](https://doi.org/10.5281/zenodo.15471869) |
 
 仓库提供轻量浏览层。完整特征查询及科学计算需要通过脚本下载固定版本的源矩阵。[数据说明](docs/DATASET.md) · [数据许可](docs/DATA_LICENSES.md)
+
+## 实验与验证
+
+Phase 3A 使用 **v0.5.1 科学基线**，保留 **264 条聚类配置、227 条有效结果、35 条谱聚类超时、2 条谱聚类簇数不足和 108 组全组织邻域比较**。v0.5.2 交互优化及 v1.0.0 发布整理与冻结实验分别记录。[原始成果与校验](docs/experiments/phase3a/) · [评价方法及局限](docs/PAPER_MATERIALS.md)
 
 ## 快速启动
 
@@ -83,11 +95,11 @@ curl -f http://127.0.0.1:8080/api/health
 
 本地版由 React 工作台直连 FastAPI。公开版通过反向代理发布页面和同源 API，由网关限制计算并发和耗时，隔离科学计算进程。两种模式读取已核验的数据及模态配置。
 
-Phase 3A 的科学基准为 **v0.5.1**。已保留 **264 条聚类配置、227 条有效结果、35 条谱聚类超时、2 条谱聚类簇数不足和 108 组全组织邻域比较**。v0.5.2 交互优化及 v1.0.0 发布整理与冻结实验分别记录。六张切片缺少经过核验的逐位点参考标签，重合及一致性指标用于描述分析结果之间的关系。[原始成果与校验](docs/experiments/phase3a/) · [论文素材](docs/PAPER_MATERIALS.md) · [图表索引](docs/PAPER_FIGURE_INDEX.md)
+六张切片缺少经过核验的逐位点参考标签，重合及一致性指标用于描述分析结果之间的关系。邻域 Jaccard 值表示在所选图定义下共享邻居的程度。
 
 ## 文档
 
-[用户指南](docs/USER_GUIDE.md) · [高级分析](docs/ADVANCED_ANALYSIS.md) · [API 文档](docs/API.md) · [本地导入](docs/IMPORT_GUIDE.md) · [结果导出](docs/EXPORT_GUIDE.md) · [贡献说明](CONTRIBUTING.md)
+[产品导览](docs/PRODUCT_TOUR.zh-CN.md) · [论文截图索引](docs/screenshots/paper-platform/README.md) · [冻结科学图表](docs/PAPER_FIGURE_INDEX.md) · [用户指南](docs/USER_GUIDE.md) · [高级分析](docs/ADVANCED_ANALYSIS.md) · [科学方法](docs/ALGORITHMS.md) · [API 文档](docs/API.md) · [本地导入](docs/IMPORT_GUIDE.md) · [结果导出](docs/EXPORT_GUIDE.md) · [贡献说明](CONTRIBUTING.md)
 
 ## 引用与许可
 

@@ -2,15 +2,13 @@
 
 # SpatialOmics Studio
 
-From spatial data to scientific insights.
+An interactive workbench for comparing paired molecular measurements on the same tissue section. Trace a spot from expression and molecular neighbors through a fusion analysis, then export the positions and parameters behind the result.
 
-SpatialOmics Studio is a browser-based workbench for exploring paired spatial omics, comparing neighborhood graphs and clusterings, and exporting reproducible results.
+**[v1.0.0](https://github.com/shika198610/spatialomics-studio/releases/tag/v1.0.0)** · [MIT license](LICENSE)
 
-**v1.0.0** · React 19, TypeScript, FastAPI and Docker · [MIT license](LICENSE)
+[Live demo](https://47.76.105.236/) · **[Product Tour](docs/PRODUCT_TOUR.md)** · [Documentation](#documentation) · [Quick start](#quick-start) · [简体中文](README.zh-CN.md)
 
-[Live demo](https://47.76.105.236/) · [Quick start](#quick-start) · [Documentation](#documentation) · [Scientific methods](docs/ALGORITHMS.md) · [简体中文](README.zh-CN.md)
-
-![Clustering and UMAP in the SpatialOmics Studio workspace](docs/screenshots/release/clustering.png)
+[![Real workbench captures: expression, neighborhoods, multimodal clustering, and partition overlap](docs/screenshots/paper-platform/platform-overview.png)](docs/PRODUCT_TOUR.md)
 
 The course demo runs the v0.5.2 interface and is scheduled to shut down on **10 January 2027 at 23:00 China Standard Time (UTC+8)**. It supports real KNN, K-means, fusion, UMAP, interpretation, comparisons and exports. The complete local edition additionally supports H5AD import, local dataset archiving and spectral clustering.
 
@@ -21,7 +19,15 @@ The course demo runs the v0.5.2 interface and is scheduled to shut down on **10 
 - **Clustering** combines modality-specific representations with user-defined weights, explores real cluster features and ROI statistics, and visualizes assignments in tissue coordinates and UMAP.
 - **Compare** links partition overlays, overlap heatmaps, Sankey diagrams and matched spatial differences. Learn includes eight guided tasks. Analysis history and data, configuration and figure exports support repeatable work.
 
-[Home](docs/screenshots/release/home.png) · [Datasets](docs/screenshots/release/datasets.png) · [Explore](docs/screenshots/release/explore.png) · [Graph Lab](docs/screenshots/release/graph-lab.png) · [Compare](docs/screenshots/release/compare.png) · [Learn](docs/screenshots/release/learn.png)
+## See the workbench in action
+
+| Short recording | What to look for |
+| --- | --- |
+| [Graph Lab](docs/showcase/02-graph-lab.mp4) | Select a real spot, vary K and compare its outgoing neighborhoods in tissue and feature space. |
+| [Clustering](docs/showcase/03-clustering.mp4) | See a joint partition in tissue coordinates and UMAP, then inspect measured features. |
+| [Compare](docs/showcase/04-compare.mp4) | Follow shared spots from a spatial partition to the overlap matrix and Sankey diagram. |
+
+[All six short recordings and a human lymph node case study](docs/PRODUCT_TOUR.md) · [Teacher's 5–10 minute guide (中文)](docs/COURSE_DEMO.zh-CN.md) · [Full 3:08 walkthrough](docs/showcase/course-demo.mp4)
 
 ## Data
 
@@ -37,6 +43,10 @@ The course demo runs the v0.5.2 interface and is scheduled to shut down on **10 
 | Mouse brain P22 | 9,548 | RNA + H3K4me3 | [mTopic v2](https://doi.org/10.5281/zenodo.15471869) |
 
 The bundled browser layers provide immediate exploration. The download script retrieves the versioned source matrices used for full feature queries and scientific analyses. Source records, transformation details and attribution are documented separately. [Data provenance](docs/DATASET.md) · [Data licenses](docs/DATA_LICENSES.md)
+
+## Experimental evidence
+
+Phase 3A used the **v0.5.1 scientific baseline**. It records **264 clustering configurations, 227 valid runs, 35 spectral timeouts, 2 spectral runs with fewer clusters than requested, and 108 whole-section neighborhood comparisons**. The v0.5.2 product refinement and v1.0.0 packaging are separate from those frozen results. [Results and checksums](docs/experiments/phase3a/) · [Evaluation and limitations](docs/PAPER_MATERIALS.md)
 
 ## Quick start
 
@@ -85,13 +95,11 @@ Open [localhost:8080](http://127.0.0.1:8080/) for the restricted same-origin mod
 
 The browser renders the spatial and scientific views. In the local edition, FastAPI uses the source matrices directly. The public edition serves React through a reverse proxy and places a bounded FastAPI gateway in front of an isolated scientific worker. Docker packages the services, while the analysis reads verified source matrices and uses bounded in-memory caches.
 
-Phase 3A used the **v0.5.1 scientific baseline**. It records **264 clustering configurations, 227 valid runs, 35 spectral timeouts, 2 spectral runs with fewer clusters than requested, and 108 whole-section neighborhood comparisons**. The v0.5.2 product refinement and v1.0.0 packaging are separate from those frozen results. [Results and checksums](docs/experiments/phase3a/) · [Reproduction and limitations](docs/PAPER_MATERIALS.md) · [Figure index](docs/PAPER_FIGURE_INDEX.md)
-
 Agreement between model partitions is descriptive. The six slices lack verified spot-level reference annotations for accuracy claims. A high neighborhood Jaccard score indicates shared neighbors under the chosen graph definitions.
 
 ## Documentation
 
-[User guide](docs/USER_GUIDE.md) · [Advanced analysis](docs/ADVANCED_ANALYSIS.md) · [API](docs/API.md) · [H5AD import](docs/IMPORT_GUIDE.md) · [Exports](docs/EXPORT_GUIDE.md) · [Contributing](CONTRIBUTING.md)
+[Product Tour](docs/PRODUCT_TOUR.md) · [Publication screenshots](docs/screenshots/paper-platform/README.md) · [Frozen scientific figures](docs/PAPER_FIGURE_INDEX.md) · [User guide](docs/USER_GUIDE.md) · [Advanced analysis](docs/ADVANCED_ANALYSIS.md) · [Scientific methods](docs/ALGORITHMS.md) · [API](docs/API.md) · [H5AD import](docs/IMPORT_GUIDE.md) · [Exports](docs/EXPORT_GUIDE.md) · [Contributing](CONTRIBUTING.md)
 
 ## Citation and license
 
